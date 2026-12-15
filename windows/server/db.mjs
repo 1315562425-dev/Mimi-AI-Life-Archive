@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
-const SCHEMA_DIR = path.join(ROOT_DIR, 'shared', 'schema');
+const SCHEMA_DIR = process.env.MIMI_SCHEMA_DIR || path.join(ROOT_DIR, 'shared', 'schema');
 
 export function computeChecksum(obj) {
   const normalized = JSON.stringify(obj, Object.keys(obj).sort());

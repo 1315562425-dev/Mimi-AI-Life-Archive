@@ -4,6 +4,9 @@ use std::process::{Child, Command};
 use std::sync::Mutex;
 use tauri::Manager;
 
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+
 struct ServerProcess(Mutex<Option<Child>>);
 
 #[tauri::command]
@@ -19,11 +22,23 @@ fn main() {
     tauri::Builder::default()
         .manage(ServerProcess(Mutex::new(None)))
         .setup(|app| {
-            // Start local Node+SQLite backend sidecar if available
             let resource_dir = app.path().resource_dir().unwrap_or_default();
+            let app_data_dir = app.path().app_data_dir().unwrap_or_default();
+            let data_dir = app_data_dir.join("data");
+            let _ = std::fs::create_dir_all(&data_dir);
+
             let server_script = resource_dir.join("server").join("server.mjs");
+            let schema_dir = resource_dir.join("shared").join("schema");
+
             if server_script.exists() {
-                if let Ok(child) = Command::new("node").arg(server_script).spawn() {
+                let mut cmd = Command::new("node");
+                cmd.arg(&server_script)
+                    .env("MIMI_DATA_DIR", &data_dir)
+                    .env("MIMI_SCHEMA_DIR", &schema_dir);
+                #[cfg(target_os = "windows")]
+                cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+
+                if let Ok(child) = cmd.spawn() {
                     if let Some(state) = app.try_state::<ServerProcess>() {
                         *state.0.lock().unwrap() = Some(child);
                     }

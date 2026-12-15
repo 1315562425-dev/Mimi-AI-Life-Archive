@@ -67,7 +67,7 @@ function getLocalIPs() {
 }
 
 export function createMimiServer({ dbPath, mediaDir, port = 19527 } = {}) {
-  const defaultDataDir = path.join(WINDOWS_DIR, 'data');
+  const defaultDataDir = process.env.MIMI_DATA_DIR || path.join(WINDOWS_DIR, 'data');
   const mimiDb = new MimiDatabase(
     dbPath || path.join(defaultDataDir, 'mimi-life-archive.db'),
     mediaDir || path.join(defaultDataDir, 'media')

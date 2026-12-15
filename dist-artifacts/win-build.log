@@ -1,0 +1,915 @@
+﻿2026-12-15T02:34:58.1849698Z Current runner version: '2.338.2'
+2026-12-15T02:34:58.1881791Z ##[group]Runner Image Provisioner
+2026-12-15T02:34:58.1883002Z Hosted Compute Agent
+2026-12-15T02:34:58.1883726Z Version: 20261207.648
+2026-12-15T02:34:58.1884388Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-15T02:34:58.1885262Z Build Date: 2026-12-07T12:11:09Z
+2026-12-15T02:34:58.1886066Z Worker ID: {7f1ae14f-5ffb-4e4d-80fb-50da5d6d090e}
+2026-12-15T02:34:58.1886866Z Region: westus3
+2026-12-15T02:34:58.1887463Z Cloud: Azure
+2026-12-15T02:34:58.1888021Z ##[endgroup]
+2026-12-15T02:34:58.1889659Z ##[group]Operating System
+2026-12-15T02:34:58.1890388Z Microsoft Windows Server 2025
+2026-12-15T02:34:58.1891159Z 10.0.26100
+2026-12-15T02:34:58.1891720Z Datacenter
+2026-12-15T02:34:58.1892342Z ##[endgroup]
+2026-12-15T02:34:58.1892970Z ##[group]Runner Image
+2026-12-15T02:34:58.1893616Z Image: windows-2025-vs2026
+2026-12-15T02:34:58.1894262Z Version: 20261207.335.1
+2026-12-15T02:34:58.1896204Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261207.335/images/windows/Windows2025-VS2026-Readme.md
+2026-12-15T02:34:58.1898377Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261207.335
+2026-12-15T02:34:58.1899577Z ##[endgroup]
+2026-12-15T02:34:58.1901061Z ##[group]GITHUB_TOKEN Permissions
+2026-12-15T02:34:58.1903409Z Contents: read
+2026-12-15T02:34:58.1904094Z Metadata: read
+2026-12-15T02:34:58.1904776Z Packages: read
+2026-12-15T02:34:58.1905361Z ##[endgroup]
+2026-12-15T02:34:58.1908021Z Secret source: Actions
+2026-12-15T02:34:58.1909005Z Cache mode: write
+2026-12-15T02:34:58.1909785Z Prepare workflow directory
+2026-12-15T02:34:58.2303536Z Prepare all required actions
+2026-12-15T02:34:58.2385177Z Getting action download info
+2026-12-15T02:34:58.7000969Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-15T02:34:58.8027732Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-15T02:34:58.9444373Z Download action repository 'dtolnay/rust-toolchain@stable' (SHA:e3de266d830a87de7ef0d2a8fd0427848d6e58f1)
+2026-12-15T02:34:59.1875187Z Download action repository 'tauri-apps/tauri-action@v0' (SHA:84b9d35b5fc46c1e45415bdb6144030364f7ebc5)
+2026-12-15T02:34:59.8298782Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-15T02:35:00.4199981Z Complete job name: build-windows
+2026-12-15T02:35:00.5637871Z ##[group]Run actions/checkout@v4
+2026-12-15T02:35:00.5638889Z with:
+2026-12-15T02:35:00.5639192Z   repository: 1315562425-dev/Mimi-AI-Life-Archive
+2026-12-15T02:35:00.5641522Z   token: ***
+2026-12-15T02:35:00.5641765Z   ssh-strict: true
+2026-12-15T02:35:00.5642009Z   ssh-user: git
+2026-12-15T02:35:00.5642257Z   persist-credentials: true
+2026-12-15T02:35:00.5642516Z   clean: true
+2026-12-15T02:35:00.5642775Z   sparse-checkout-cone-mode: true
+2026-12-15T02:35:00.5643092Z   fetch-depth: 1
+2026-12-15T02:35:00.5643376Z   fetch-tags: false
+2026-12-15T02:35:00.5643613Z   show-progress: true
+2026-12-15T02:35:00.5643854Z   lfs: false
+2026-12-15T02:35:00.5644083Z   submodules: false
+2026-12-15T02:35:00.5644320Z   set-safe-directory: true
+2026-12-15T02:35:00.5644590Z   allow-unsafe-pr-checkout: false
+2026-12-15T02:35:00.5645041Z ##[endgroup]
+2026-12-15T02:35:01.5256783Z Syncing repository: 1315562425-dev/Mimi-AI-Life-Archive
+2026-12-15T02:35:01.5258608Z ##[group]Getting Git version info
+2026-12-15T02:35:01.5259157Z Working directory is 'D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive'
+2026-12-15T02:35:01.5260310Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-15T02:35:01.5260724Z git version 2.56.1.windows.2
+2026-12-15T02:35:01.5268678Z ##[endgroup]
+2026-12-15T02:35:01.5274001Z Temporarily overriding HOME='D:\a\_temp\17850612-4eba-4b78-9586-922a8cb0586d' before making global git config changes
+2026-12-15T02:35:01.5274994Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T02:35:01.5279397Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive
+2026-12-15T02:35:01.5281339Z Deleting the contents of 'D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive'
+2026-12-15T02:35:01.5282229Z ##[group]Initializing the repository
+2026-12-15T02:35:01.5282878Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive
+2026-12-15T02:35:01.5283905Z Initialized empty Git repository in D:/a/Mimi-AI-Life-Archive/Mimi-AI-Life-Archive/.git/
+2026-12-15T02:35:01.5285357Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/1315562425-dev/Mimi-AI-Life-Archive
+2026-12-15T02:35:02.5093533Z ##[endgroup]
+2026-12-15T02:35:02.5094274Z ##[group]Disabling automatic garbage collection
+2026-12-15T02:35:02.5094969Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-12-15T02:35:02.5096214Z ##[endgroup]
+2026-12-15T02:35:02.5096756Z ##[group]Setting up auth
+2026-12-15T02:35:02.5097398Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T02:35:02.5099922Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-15T02:35:03.5363194Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T02:35:03.5364968Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-15T02:35:04.0810150Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T02:35:04.1153322Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-15T02:35:04.6745347Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-15T02:35:04.7120491Z ##[endgroup]
+2026-12-15T02:35:04.7142037Z ##[group]Fetching the repository
+2026-12-15T02:35:04.7149660Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2e94b4948e5b057f106c2cfdd17dce663d8c8bb1:refs/remotes/origin/main
+2026-12-15T02:35:06.0975592Z From https://github.com/1315562425-dev/Mimi-AI-Life-Archive
+2026-12-15T02:35:06.0976627Z  * [new ref]         2e94b4948e5b057f106c2cfdd17dce663d8c8bb1 -> origin/main
+2026-12-15T02:35:06.1015302Z ##[endgroup]
+2026-12-15T02:35:06.1016115Z ##[group]Determining the checkout info
+2026-12-15T02:35:06.1030211Z ##[endgroup]
+2026-12-15T02:35:06.1055799Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-12-15T02:35:06.1605512Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-15T02:35:06.1915720Z ##[group]Checking out the ref
+2026-12-15T02:35:06.1958272Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B main refs/remotes/origin/main
+2026-12-15T02:35:06.2809073Z Switched to a new branch 'main'
+2026-12-15T02:35:06.2920150Z branch 'main' set up to track 'origin/main'.
+2026-12-15T02:35:06.2962235Z ##[endgroup]
+2026-12-15T02:35:06.3436235Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-12-15T02:35:06.3749790Z 2e94b4948e5b057f106c2cfdd17dce663d8c8bb1
+2026-12-15T02:35:06.4221114Z ##[group]Run actions/setup-node@v4
+2026-12-15T02:35:06.4221497Z with:
+2026-12-15T02:35:06.4221674Z   node-version: 22
+2026-12-15T02:35:06.4221842Z   always-auth: false
+2026-12-15T02:35:06.4222003Z   check-latest: false
+2026-12-15T02:35:06.4223889Z   token: ***
+2026-12-15T02:35:06.4224767Z ##[endgroup]
+2026-12-15T02:35:06.6066123Z (node:6612) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-15T02:35:06.6077008Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-15T02:35:06.6098070Z Found in cache @ C:\hostedtoolcache\windows\node\22.23.5\x64
+2026-12-15T02:35:06.6098976Z ##[group]Environment details
+2026-12-15T02:35:12.5080490Z node: v22.23.5
+2026-12-15T02:35:12.5081186Z npm: 10.9.9
+2026-12-15T02:35:12.5081566Z yarn: 1.22.22
+2026-12-15T02:35:12.5082746Z ##[endgroup]
+2026-12-15T02:35:12.5495927Z ##[group]Run dtolnay/rust-toolchain@stable
+2026-12-15T02:35:12.5496263Z with:
+2026-12-15T02:35:12.5496420Z   toolchain: stable
+2026-12-15T02:35:12.5496579Z ##[endgroup]
+2026-12-15T02:35:12.5565034Z ##[start-action display=Parse toolchain version;id=__dtolnay_rust-toolchain.parse]
+2026-12-15T02:35:12.5731612Z ##[group]Run if [[ -z $toolchain ]]; then
+2026-12-15T02:35:12.5731974Z [36;1mif [[ -z $toolchain ]]; then[0m
+2026-12-15T02:35:12.5732404Z [36;1m  # GitHub does not enforce `required: true` inputs itself. https://github.com/actions/runner/issues/1070[0m
+2026-12-15T02:35:12.5732840Z [36;1m  echo "'toolchain' is a required input" >&2[0m
+2026-12-15T02:35:12.5733061Z [36;1m  exit 1[0m
+2026-12-15T02:35:12.5733314Z [36;1melif [[ $toolchain =~ ^stable' '[0-9]+' '(year|month|week|day)s?' 'ago$ ]]; then[0m
+2026-12-15T02:35:12.5733616Z [36;1m  if [[ Windows == macOS ]]; then[0m
+2026-12-15T02:35:12.5734074Z [36;1m    echo "toolchain=1.$((($(date -v-$(sed 's/stable \([0-9]*\) \(.\).*/\1\2/' <<< $toolchain) +%s)/60/60/24-16569)/7/6))" >> $GITHUB_OUTPUT[0m
+2026-12-15T02:35:12.5734469Z [36;1m  else[0m
+2026-12-15T02:35:12.5734771Z [36;1m    echo "toolchain=1.$((($(date --date "${toolchain#stable }" +%s)/60/60/24-16569)/7/6))" >> $GITHUB_OUTPUT[0m
+2026-12-15T02:35:12.5735094Z [36;1m  fi[0m
+2026-12-15T02:35:12.5735310Z [36;1melif [[ $toolchain =~ ^stable' 'minus' '[0-9]+' 'releases?$ ]]; then[0m
+2026-12-15T02:35:12.5735699Z [36;1m  echo "toolchain=1.$((($(date +%s)/60/60/24-16569)/7/6-${toolchain//[^0-9]/}))" >> $GITHUB_OUTPUT[0m
+2026-12-15T02:35:12.5736032Z [36;1melif [[ $toolchain =~ ^1\.[0-9]+$ ]]; then[0m
+2026-12-15T02:35:12.5736404Z [36;1m  echo "toolchain=1.$((i=${toolchain#1.}, c=($(date +%s)/60/60/24-16569)/7/6, i+9*i*(10*i<=c)+90*i*(100*i<=c)))" >> $GITHUB_OUTPUT[0m
+2026-12-15T02:35:12.5736757Z [36;1melse[0m
+2026-12-15T02:35:12.5736899Z [36;1m  delimiter=EOF[0m
+2026-12-15T02:35:12.5737122Z [36;1m  while [[ $toolchain == *$delimiter* ]]; do delimiter+=_; done[0m
+2026-12-15T02:35:12.5737493Z [36;1m  printf 'toolchain<<%s\n%s\n%s\n' "$delimiter" "$toolchain" "$delimiter" >> $GITHUB_OUTPUT[0m
+2026-12-15T02:35:12.5737790Z [36;1mfi[0m
+2026-12-15T02:35:12.5793060Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:12.5793395Z env:
+2026-12-15T02:35:12.5793548Z   toolchain: stable
+2026-12-15T02:35:12.5793734Z ##[endgroup]
+2026-12-15T02:35:12.8344086Z ##[end-action id=__dtolnay_rust-toolchain.parse;outcome=success;conclusion=success;duration_ms=277]
+2026-12-15T02:35:12.8348462Z ##[start-action display=Set $CARGO_HOME;id=__dtolnay_rust-toolchain.__run]
+2026-12-15T02:35:12.8466768Z ##[group]Run echo CARGO_HOME=${CARGO_HOME:-"$USERPROFILE\.cargo"} >> $GITHUB_ENV
+2026-12-15T02:35:12.8467177Z [36;1mecho CARGO_HOME=${CARGO_HOME:-"$USERPROFILE\.cargo"} >> $GITHUB_ENV[0m
+2026-12-15T02:35:12.8478453Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:12.8478785Z ##[endgroup]
+2026-12-15T02:35:12.8914807Z ##[end-action id=__dtolnay_rust-toolchain.__run;outcome=success;conclusion=success;duration_ms=56]
+2026-12-15T02:35:12.8916890Z ##[start-action display=Install rustup if needed;id=__dtolnay_rust-toolchain.__run_2]
+2026-12-15T02:35:12.8960634Z ##[end-action id=__dtolnay_rust-toolchain.__run_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+2026-12-15T02:35:12.8963864Z ##[start-action display=Install rustup if needed on windows;id=__dtolnay_rust-toolchain.__run_3]
+2026-12-15T02:35:12.9084079Z ##[group]Run if ! command -v rustup &>/dev/null; then
+2026-12-15T02:35:12.9084378Z [36;1mif ! command -v rustup &>/dev/null; then[0m
+2026-12-15T02:35:12.9084968Z [36;1m  curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail https://win.rustup.rs/x86_64 --output 'D:\a\_temp\rustup-init.exe'[0m
+2026-12-15T02:35:12.9085606Z [36;1m  'D:\a\_temp\rustup-init.exe' --default-toolchain none --no-modify-path -y[0m
+2026-12-15T02:35:12.9087588Z [36;1m  echo "$CARGO_HOME\bin" >> $GITHUB_PATH[0m
+2026-12-15T02:35:12.9087865Z [36;1mfi[0m
+2026-12-15T02:35:12.9099349Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:12.9099907Z env:
+2026-12-15T02:35:12.9100074Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:12.9100276Z ##[endgroup]
+2026-12-15T02:35:13.0231709Z ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=success;conclusion=success;duration_ms=126]
+2026-12-15T02:35:13.0244271Z ##[start-action display=rustup toolchain install stable;id=__dtolnay_rust-toolchain.__run_4]
+2026-12-15T02:35:13.0364740Z ##[group]Run set -f  # split targets and components on commas and whitespace, without glob expansion
+2026-12-15T02:35:13.0365269Z [36;1mset -f  # split targets and components on commas and whitespace, without glob expansion[0m
+2026-12-15T02:35:13.0365585Z [36;1mflags=()[0m
+2026-12-15T02:35:13.0365805Z [36;1mfor t in ${targets//,/ }; do flags+=(--target "$t"); done[0m
+2026-12-15T02:35:13.0366107Z [36;1mfor c in ${components//,/ }; do flags+=(--component "$c"); done[0m
+2026-12-15T02:35:13.0366468Z [36;1mif [[ $toolchain == nightly && -n $components ]]; then flags+=(--allow-downgrade); fi[0m
+2026-12-15T02:35:13.0366768Z [36;1mlog=$(mktemp)[0m
+2026-12-15T02:35:13.0366944Z [36;1mtrap 'rm -f "$log"' EXIT[0m
+2026-12-15T02:35:13.0367133Z [36;1mfor attempt in 1 2 3 4 5; do[0m
+2026-12-15T02:35:13.0367564Z [36;1m  if rustup toolchain install "$toolchain" "${flags[@]}" --profile minimal --no-self-update --force-non-host 2>&1 | tee "$log"; then[0m
+2026-12-15T02:35:13.0368034Z [36;1m    break[0m
+2026-12-15T02:35:13.0368264Z [36;1m  else[0m
+2026-12-15T02:35:13.0369421Z [36;1m    status=$?[0m
+2026-12-15T02:35:13.0369659Z [36;1m  fi[0m
+2026-12-15T02:35:13.0369981Z [36;1m  if [[ $attempt == 5 ]] || ! grep -Fq 'checksum failed for ' "$log" \[0m
+2026-12-15T02:35:13.0370593Z [36;1m      || ! grep -Fq 'this is likely due to an ongoing update of the official release server' "$log"; then[0m
+2026-12-15T02:35:13.0371068Z [36;1m    exit "$status"[0m
+2026-12-15T02:35:13.0371274Z [36;1m  fi[0m
+2026-12-15T02:35:13.0371617Z [36;1m  echo "Retrying rustup toolchain install in 30 seconds (retry $attempt of 4)" >&2[0m
+2026-12-15T02:35:13.0372131Z [36;1m  sleep 30[0m
+2026-12-15T02:35:13.0372372Z [36;1mdone[0m
+2026-12-15T02:35:13.0384438Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:13.0384768Z env:
+2026-12-15T02:35:13.0384926Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:13.0385126Z   toolchain: stable
+2026-12-15T02:35:13.0385268Z   targets: 
+2026-12-15T02:35:13.0385396Z   components: 
+2026-12-15T02:35:13.0385555Z   RUSTUP_PERMIT_COPY_RENAME: 1
+2026-12-15T02:35:13.0385731Z ##[endgroup]
+2026-12-15T02:35:17.0365569Z info: syncing channel updates for stable-x86_64-pc-windows-msvc
+2026-12-15T02:35:17.5126967Z 
+2026-12-15T02:35:17.5282322Z   stable-x86_64-pc-windows-msvc unchanged - rustc 1.100.1 (20ddd0171 2026-11-25)
+2026-12-15T02:35:17.5283116Z 
+2026-12-15T02:35:17.5940939Z ##[end-action id=__dtolnay_rust-toolchain.__run_4;outcome=success;conclusion=success;duration_ms=4569]
+2026-12-15T02:35:17.5949887Z ##[start-action display=rustup default stable;id=__dtolnay_rust-toolchain.__run_5]
+2026-12-15T02:35:17.6090801Z ##[group]Run rustup default "$toolchain" --force-non-host
+2026-12-15T02:35:17.6091316Z [36;1mrustup default "$toolchain" --force-non-host[0m
+2026-12-15T02:35:17.6102899Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:17.6103207Z env:
+2026-12-15T02:35:17.6103366Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:17.6103565Z   toolchain: stable
+2026-12-15T02:35:17.6103712Z ##[endgroup]
+2026-12-15T02:35:17.6806587Z info: using existing install for stable-x86_64-pc-windows-msvc
+2026-12-15T02:35:17.6864513Z info: default toolchain set to stable-x86_64-pc-windows-msvc
+2026-12-15T02:35:17.6865906Z 
+2026-12-15T02:35:17.7145586Z   stable-x86_64-pc-windows-msvc unchanged - rustc 1.100.1 (20ddd0171 2026-11-25)
+2026-12-15T02:35:17.7146088Z 
+2026-12-15T02:35:17.7158061Z ##[end-action id=__dtolnay_rust-toolchain.__run_5;outcome=success;conclusion=success;duration_ms=120]
+2026-12-15T02:35:17.7161686Z ##[start-action display=Create cachekey;id=__dtolnay_rust-toolchain.rustc-version]
+2026-12-15T02:35:17.7281413Z ##[group]Run DATE=$(rustc +"$toolchain" --version --verbose | sed -ne 's/^commit-date: \(20[0-9][0-9]\)-\([01][0-9]\)-\([0-3][0-9]\)$/\1\2\3/p')
+2026-12-15T02:35:17.7282105Z [36;1mDATE=$(rustc +"$toolchain" --version --verbose | sed -ne 's/^commit-date: \(20[0-9][0-9]\)-\([01][0-9]\)-\([0-3][0-9]\)$/\1\2\3/p')[0m
+2026-12-15T02:35:17.7282627Z [36;1mHASH=$(rustc +"$toolchain" --version --verbose | sed -ne 's/^commit-hash: //p')[0m
+2026-12-15T02:35:17.7283012Z [36;1mecho "cachekey=$(echo $DATE$HASH | head -c12)" >> $GITHUB_OUTPUT[0m
+2026-12-15T02:35:17.7294394Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:17.7294705Z env:
+2026-12-15T02:35:17.7294872Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:17.7295082Z   toolchain: stable
+2026-12-15T02:35:17.7295232Z ##[endgroup]
+2026-12-15T02:35:18.5881933Z ##[end-action id=__dtolnay_rust-toolchain.rustc-version;outcome=success;conclusion=success;duration_ms=871]
+2026-12-15T02:35:18.5886327Z ##[start-action display=Disable incremental compilation;id=__dtolnay_rust-toolchain.__run_6]
+2026-12-15T02:35:18.6024400Z ##[group]Run if [ -z "${CARGO_INCREMENTAL+set}" ]; then
+2026-12-15T02:35:18.6024888Z [36;1mif [ -z "${CARGO_INCREMENTAL+set}" ]; then[0m
+2026-12-15T02:35:18.6025301Z [36;1m  echo CARGO_INCREMENTAL=0 >> $GITHUB_ENV[0m
+2026-12-15T02:35:18.6026028Z [36;1mfi[0m
+2026-12-15T02:35:18.6044557Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:18.6045053Z env:
+2026-12-15T02:35:18.6045318Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:18.6045643Z ##[endgroup]
+2026-12-15T02:35:18.6503395Z ##[end-action id=__dtolnay_rust-toolchain.__run_6;outcome=success;conclusion=success;duration_ms=61]
+2026-12-15T02:35:18.6506594Z ##[start-action display=Enable colors in Cargo output;id=__dtolnay_rust-toolchain.__run_7]
+2026-12-15T02:35:18.6643115Z ##[group]Run if [ -z "${CARGO_TERM_COLOR+set}" ]; then
+2026-12-15T02:35:18.6643433Z [36;1mif [ -z "${CARGO_TERM_COLOR+set}" ]; then[0m
+2026-12-15T02:35:18.6643727Z [36;1m  echo CARGO_TERM_COLOR=always >> $GITHUB_ENV[0m
+2026-12-15T02:35:18.6643950Z [36;1mfi[0m
+2026-12-15T02:35:18.6654844Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:18.6655164Z env:
+2026-12-15T02:35:18.6655329Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:18.6655528Z   CARGO_INCREMENTAL: 0
+2026-12-15T02:35:18.6655688Z ##[endgroup]
+2026-12-15T02:35:18.7138508Z ##[end-action id=__dtolnay_rust-toolchain.__run_7;outcome=success;conclusion=success;duration_ms=63]
+2026-12-15T02:35:18.7143958Z ##[start-action display=Enable Cargo sparse registry;id=__dtolnay_rust-toolchain.__run_8]
+2026-12-15T02:35:18.7327663Z ##[group]Run # implemented in 1.66, stabilized in 1.68, made default in 1.70
+2026-12-15T02:35:18.7328312Z [36;1m# implemented in 1.66, stabilized in 1.68, made default in 1.70[0m
+2026-12-15T02:35:18.7329116Z [36;1mif [ -z "${CARGO_REGISTRIES_CRATES_IO_PROTOCOL+set}" -o -f "D:\a\_temp"/.implicit_cargo_registries_crates_io_protocol ]; then[0m
+2026-12-15T02:35:18.7330970Z [36;1m  if rustc +"$toolchain" --version --verbose | grep -q '^release: 1\.6[89]\.'; then[0m
+2026-12-15T02:35:18.7331673Z [36;1m    touch "D:\a\_temp"/.implicit_cargo_registries_crates_io_protocol || true[0m
+2026-12-15T02:35:18.7332316Z [36;1m    echo CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse >> $GITHUB_ENV[0m
+2026-12-15T02:35:18.7332952Z [36;1m  elif rustc +"$toolchain" --version --verbose | grep -q '^release: 1\.6[67]\.'; then[0m
+2026-12-15T02:35:18.7334125Z [36;1m    touch "D:\a\_temp"/.implicit_cargo_registries_crates_io_protocol || true[0m
+2026-12-15T02:35:18.7334700Z [36;1m    echo CARGO_REGISTRIES_CRATES_IO_PROTOCOL=git >> $GITHUB_ENV[0m
+2026-12-15T02:35:18.7335108Z [36;1m  fi[0m
+2026-12-15T02:35:18.7335319Z [36;1mfi[0m
+2026-12-15T02:35:18.7354558Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:18.7355037Z env:
+2026-12-15T02:35:18.7355265Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:18.7355566Z   CARGO_INCREMENTAL: 0
+2026-12-15T02:35:18.7355784Z   CARGO_TERM_COLOR: always
+2026-12-15T02:35:18.7356022Z   toolchain: stable
+2026-12-15T02:35:18.7356294Z ##[endgroup]
+2026-12-15T02:35:19.3688671Z ##[end-action id=__dtolnay_rust-toolchain.__run_8;outcome=success;conclusion=success;duration_ms=654]
+2026-12-15T02:35:19.3693554Z ##[start-action display=Work around spurious network errors in curl 8.0;id=__dtolnay_rust-toolchain.__run_9]
+2026-12-15T02:35:19.3851519Z ##[group]Run # https://rust-lang.zulipchat.com/#narrow/stream/246057-t-cargo/topic/timeout.20investigation
+2026-12-15T02:35:19.3852130Z [36;1m# https://rust-lang.zulipchat.com/#narrow/stream/246057-t-cargo/topic/timeout.20investigation[0m
+2026-12-15T02:35:19.3852602Z [36;1mif rustc +"$toolchain" --version --verbose | grep -q '^release: 1\.7[01]\.'; then[0m
+2026-12-15T02:35:19.3852958Z [36;1m  echo CARGO_HTTP_MULTIPLEXING=false >> $GITHUB_ENV[0m
+2026-12-15T02:35:19.3854285Z [36;1mfi[0m
+2026-12-15T02:35:19.3865269Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:19.3865579Z env:
+2026-12-15T02:35:19.3865744Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:19.3865953Z   CARGO_INCREMENTAL: 0
+2026-12-15T02:35:19.3866115Z   CARGO_TERM_COLOR: always
+2026-12-15T02:35:19.3866281Z   toolchain: stable
+2026-12-15T02:35:19.3866428Z ##[endgroup]
+2026-12-15T02:35:19.5118271Z ##[end-action id=__dtolnay_rust-toolchain.__run_9;outcome=success;conclusion=success;duration_ms=142]
+2026-12-15T02:35:19.5124406Z ##[start-action display=rustc +stable --version --verbose;id=__dtolnay_rust-toolchain.__run_10]
+2026-12-15T02:35:19.5273231Z ##[group]Run rustc +"$toolchain" --version --verbose
+2026-12-15T02:35:19.5273528Z [36;1mrustc +"$toolchain" --version --verbose[0m
+2026-12-15T02:35:19.5284922Z shell: C:\Program Files\Git\bin\bash.EXE --noprofile --norc -e -o pipefail {0}
+2026-12-15T02:35:19.5285250Z env:
+2026-12-15T02:35:19.5285410Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:19.5285613Z   CARGO_INCREMENTAL: 0
+2026-12-15T02:35:19.5285777Z   CARGO_TERM_COLOR: always
+2026-12-15T02:35:19.5285936Z   toolchain: stable
+2026-12-15T02:35:19.5286083Z ##[endgroup]
+2026-12-15T02:35:19.6169465Z rustc 1.100.1 (20ddd0171 2026-11-25)
+2026-12-15T02:35:19.6169932Z binary: rustc
+2026-12-15T02:35:19.6173256Z commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+2026-12-15T02:35:19.6174034Z commit-date: 2026-11-25
+2026-12-15T02:35:19.6179184Z host: x86_64-pc-windows-msvc
+2026-12-15T02:35:19.6191572Z release: 1.100.1
+2026-12-15T02:35:19.6192176Z LLVM version: 23.1.5
+2026-12-15T02:35:19.6307678Z ##[end-action id=__dtolnay_rust-toolchain.__run_10;outcome=success;conclusion=success;duration_ms=118]
+2026-12-15T02:35:19.6473498Z ##[group]Run npm ci
+2026-12-15T02:35:19.6473804Z [36;1mnpm ci[0m
+2026-12-15T02:35:19.6473960Z [36;1mnpm run build[0m
+2026-12-15T02:35:19.7916264Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-15T02:35:19.7916801Z env:
+2026-12-15T02:35:19.7916974Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:19.7917177Z   CARGO_INCREMENTAL: 0
+2026-12-15T02:35:19.7917345Z   CARGO_TERM_COLOR: always
+2026-12-15T02:35:19.7917510Z ##[endgroup]
+2026-12-15T02:35:31.1164495Z 
+2026-12-15T02:35:31.1165515Z added 72 packages, and audited 73 packages in 10s
+2026-12-15T02:35:31.1166152Z 
+2026-12-15T02:35:31.1166457Z 9 packages are looking for funding
+2026-12-15T02:35:31.1166884Z   run `npm fund` for details
+2026-12-15T02:35:31.1175220Z 
+2026-12-15T02:35:31.1175655Z found 0 vulnerabilities
+2026-12-15T02:35:32.4680209Z 
+2026-12-15T02:35:32.4681211Z > mimi-life-archive-windows@1.0.0 build
+2026-12-15T02:35:32.4682003Z > tsc -b && vite build
+2026-12-15T02:35:32.4682421Z 
+2026-12-15T02:35:38.9252601Z [36mvite v6.4.6 [32mbuilding for production...[36m[39m
+2026-12-15T02:35:39.0174397Z transforming...
+2026-12-15T02:35:41.6690026Z [32m✓[39m 1587 modules transformed.
+2026-12-15T02:35:41.8064276Z rendering chunks...
+2026-12-15T02:35:41.8139481Z computing gzip size...
+2026-12-15T02:35:41.8216805Z [2mdist/[22m[32mindex.html                 [39m[1m[2m  0.43 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+2026-12-15T02:35:41.8218484Z [2mdist/[22m[35massets/index-K4Pm-uZX.css  [39m[1m[2m  4.23 kB[22m[1m[22m[2m │ gzip:  1.39 kB[22m
+2026-12-15T02:35:41.8219780Z [2mdist/[22m[36massets/index-CWH9-cij.js   [39m[1m[2m204.66 kB[22m[1m[22m[2m │ gzip: 60.61 kB[22m
+2026-12-15T02:35:41.8220686Z [32m✓ built in 2.87s[39m
+2026-12-15T02:35:42.1116524Z ##[group]Run tauri-apps/tauri-action@v0
+2026-12-15T02:35:42.1117093Z with:
+2026-12-15T02:35:42.1117338Z   projectPath: windows
+2026-12-15T02:35:42.1117595Z   releaseDraft: false
+2026-12-15T02:35:42.1117803Z   prerelease: false
+2026-12-15T02:35:42.1117964Z   includeDebug: false
+2026-12-15T02:35:42.1118126Z   includeRelease: true
+2026-12-15T02:35:42.1118294Z   includeUpdaterJson: true
+2026-12-15T02:35:42.1118517Z   updaterJsonKeepUniversal: false
+2026-12-15T02:35:42.1118705Z   isGitea: false
+2026-12-15T02:35:42.1118863Z   uploadPlainBinary: false
+2026-12-15T02:35:42.1119039Z   generateReleaseNotes: false
+2026-12-15T02:35:42.1119216Z env:
+2026-12-15T02:35:42.1119417Z   CARGO_HOME: C:\Users\runneradmin\.cargo
+2026-12-15T02:35:42.1119762Z   CARGO_INCREMENTAL: 0
+2026-12-15T02:35:42.1119993Z   CARGO_TERM_COLOR: always
+2026-12-15T02:35:42.1120154Z ##[endgroup]
+2026-12-15T02:35:42.2608575Z running npm [ 'install', '-g', '@tauri-apps/cli@v2' ]
+2026-12-15T02:35:45.0736852Z 
+2026-12-15T02:35:45.0737596Z added 2 packages in 3s
+2026-12-15T02:35:45.0738174Z 
+2026-12-15T02:35:45.0738686Z 1 package is looking for funding
+2026-12-15T02:35:45.0743597Z   run `npm fund` for details
+2026-12-15T02:35:45.1007786Z running tauri [ 'build' ]
+2026-12-15T02:35:47.4365147Z         Info Looking up installed tauri packages to check mismatched versions...
+2026-12-15T02:35:48.2508369Z      Running beforeBuildCommand `npm run build`
+2026-12-15T02:35:52.2564730Z 
+2026-12-15T02:35:52.2568038Z > mimi-life-archive-windows@1.0.0 build
+2026-12-15T02:35:52.2572805Z > tsc -b && vite build
+2026-12-15T02:35:52.2573088Z 
+2026-12-15T02:35:52.2573855Z [36mvite v6.4.6 [32mbuilding for production...[36m[39m
+2026-12-15T02:35:52.2606558Z transforming...
+2026-12-15T02:35:54.8282329Z [32m✓[39m 1587 modules transformed.
+2026-12-15T02:35:54.9709198Z rendering chunks...
+2026-12-15T02:35:54.9779200Z computing gzip size...
+2026-12-15T02:35:54.9859002Z [2mdist/[22m[32mindex.html                 [39m[1m[2m  0.43 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+2026-12-15T02:35:54.9860623Z [2mdist/[22m[35massets/index-K4Pm-uZX.css  [39m[1m[2m  4.23 kB[22m[1m[22m[2m │ gzip:  1.39 kB[22m
+2026-12-15T02:35:54.9865278Z [2mdist/[22m[36massets/index-CWH9-cij.js   [39m[1m[2m204.66 kB[22m[1m[22m[2m │ gzip: 60.61 kB[22m
+2026-12-15T02:35:54.9869722Z [32m✓ built in 2.77s[39m
+2026-12-15T02:35:56.1617628Z [1m[92m    Updating[0m crates.io index
+2026-12-15T02:35:58.0341798Z [1m[92m     Locking[0m 387 packages to highest compatible versions
+2026-12-15T02:35:58.1099305Z [1m[92m      Adding[0m rusqlite v0.32.1 [1m[93m(available: v0.44.0)[0m
+2026-12-15T02:35:58.1259669Z [1m[92m      Adding[0m target-lexicon v0.13.5 [1m[93m(available: v0.13.6)[0m
+2026-12-15T02:35:58.1928575Z [1m[92m Downloading[0m crates ...
+2026-12-15T02:35:58.6890390Z [1m[92m  Downloaded[0m adler2 v2.0.1
+2026-12-15T02:35:58.7173768Z [1m[92m  Downloaded[0m strsim v0.11.1
+2026-12-15T02:35:58.7287467Z [1m[92m  Downloaded[0m serde_repr v0.1.21
+2026-12-15T02:35:58.7659304Z [1m[92m  Downloaded[0m typeid v1.0.3
+2026-12-15T02:35:58.7788100Z [1m[92m  Downloaded[0m windows-collections v0.3.2
+2026-12-15T02:35:58.7929022Z [1m[92m  Downloaded[0m alloc-no-stdlib v3.0.0
+2026-12-15T02:35:58.8144081Z [1m[92m  Downloaded[0m potential_utf v0.1.6
+2026-12-15T02:35:58.8240502Z [1m[92m  Downloaded[0m winapi-util v0.1.11
+2026-12-15T02:35:58.9346877Z [1m[92m  Downloaded[0m serialize-to-javascript v0.1.2
+2026-12-15T02:35:58.9469793Z [1m[92m  Downloaded[0m serialize-to-javascript-impl v0.1.2
+2026-12-15T02:35:58.9530221Z [1m[92m  Downloaded[0m utf8_iter v1.1.0
+2026-12-15T02:35:58.9648503Z [1m[92m  Downloaded[0m windows-link v0.101.0
+2026-12-15T02:35:58.9733096Z [1m[92m  Downloaded[0m windows-numerics v0.3.1
+2026-12-15T02:35:58.9880576Z [1m[92m  Downloaded[0m windows-version v0.1.7
+2026-12-15T02:35:58.9958704Z [1m[92m  Downloaded[0m zerofrom-derive v0.1.8
+2026-12-15T02:35:59.0037852Z [1m[92m  Downloaded[0m windows-implement v0.60.2
+2026-12-15T02:35:59.0119224Z [1m[92m  Downloaded[0m crypto-common v0.2.2
+2026-12-15T02:35:59.0214940Z [1m[92m  Downloaded[0m serde_spanned v1.1.3
+2026-12-15T02:35:59.0427719Z [1m[92m  Downloaded[0m static_vcruntime v3.0.0
+2026-12-15T02:35:59.0679210Z [1m[92m  Downloaded[0m vswhom v0.1.0
+2026-12-15T02:35:59.0691982Z [1m[92m  Downloaded[0m vswhom-sys v0.1.3
+2026-12-15T02:35:59.1865843Z [1m[92m  Downloaded[0m version_check v0.9.5
+2026-12-15T02:35:59.2131148Z [1m[92m  Downloaded[0m string_cache_codegen v0.11.2
+2026-12-15T02:35:59.2191801Z [1m[92m  Downloaded[0m time-core v0.1.9
+2026-12-15T02:35:59.2277586Z [1m[92m  Downloaded[0m zerofrom v0.1.8
+2026-12-15T02:35:59.2381921Z [1m[92m  Downloaded[0m windows-interface v0.59.3
+2026-12-15T02:35:59.2492964Z [1m[92m  Downloaded[0m servo_arc v0.5.0
+2026-12-15T02:35:59.2560550Z [1m[92m  Downloaded[0m stable_deref_trait v1.2.1
+2026-12-15T02:35:59.2637497Z [1m[92m  Downloaded[0m webview2-com-macros v0.8.1
+2026-12-15T02:35:59.2704922Z [1m[92m  Downloaded[0m scopeguard v1.2.0
+2026-12-15T02:35:59.3928702Z [1m[92m  Downloaded[0m tauri-winres v0.3.7
+2026-12-15T02:35:59.4105187Z [1m[92m  Downloaded[0m toml_datetime v1.1.3+spec-1.1.0
+2026-12-15T02:35:59.4191140Z [1m[92m  Downloaded[0m toml_writer v1.2.0+spec-1.1.0
+2026-12-15T02:35:59.4355108Z [1m[92m  Downloaded[0m webview2-com v0.39.1
+2026-12-15T02:35:59.4484323Z [1m[92m  Downloaded[0m windows-future v0.3.2
+2026-12-15T02:35:59.4610459Z [1m[92m  Downloaded[0m windows-link v0.2.1
+2026-12-15T02:35:59.4699319Z [1m[92m  Downloaded[0m windows-result v0.4.1
+2026-12-15T02:35:59.4842368Z [1m[92m  Downloaded[0m windows-threading v0.2.1
+2026-12-15T02:35:59.4957398Z [1m[92m  Downloaded[0m writeable v0.6.4
+2026-12-15T02:35:59.5142216Z [1m[92m  Downloaded[0m yoke-derive v0.8.4
+2026-12-15T02:35:59.6099567Z [1m[92m  Downloaded[0m dyn-clone v1.0.20
+2026-12-15T02:35:59.6268955Z [1m[92m  Downloaded[0m serde_derive_internals v0.29.1
+2026-12-15T02:35:59.6388720Z [1m[92m  Downloaded[0m shlex v2.0.1
+2026-12-15T02:35:59.6486184Z [1m[92m  Downloaded[0m siphasher v1.0.5
+2026-12-15T02:35:59.6699598Z [1m[92m  Downloaded[0m string_cache v0.11.0
+2026-12-15T02:36:00.0012912Z [1m[92m  Downloaded[0m synstructure v0.14.0
+2026-12-15T02:36:00.0366596Z [1m[92m  Downloaded[0m thiserror-impl v2.0.21
+2026-12-15T02:36:00.0662766Z [1m[92m  Downloaded[0m tinystr v0.8.5
+2026-12-15T02:36:00.1070081Z [1m[92m  Downloaded[0m utf_types v1.0.0
+2026-12-15T02:36:00.2304359Z [1m[92m  Downloaded[0m web-time v1.1.0
+2026-12-15T02:36:00.2467539Z [1m[92m  Downloaded[0m zerovec-derive v0.11.7
+2026-12-15T02:36:00.2646321Z [1m[92m  Downloaded[0m zmij v1.0.23
+2026-12-15T02:36:00.2817034Z [1m[92m  Downloaded[0m serde_with_macros v3.25.0
+2026-12-15T02:36:00.2976698Z [1m[92m  Downloaded[0m simd-adler32 v0.3.10
+2026-12-15T02:36:00.3194385Z [1m[92m  Downloaded[0m windows-strings v0.5.1
+2026-12-15T02:36:00.3386569Z [1m[92m  Downloaded[0m fallible-streaming-iterator v0.1.9
+2026-12-15T02:36:00.3460523Z [1m[92m  Downloaded[0m sha2 v0.11.3
+2026-12-15T02:36:00.3835843Z [1m[92m  Downloaded[0m tauri-runtime v2.13.1
+2026-12-15T02:36:00.4225582Z [1m[92m  Downloaded[0m thiserror v2.0.21
+2026-12-15T02:36:00.5620847Z [1m[92m  Downloaded[0m time-macros v0.2.32
+2026-12-15T02:36:00.6360838Z [1m[92m  Downloaded[0m toml_parser v1.1.7+spec-1.1.0
+2026-12-15T02:36:00.7164303Z [1m[92m  Downloaded[0m unicode-ident v1.0.27
+2026-12-15T02:36:00.8824491Z [1m[92m  Downloaded[0m urlpattern v0.6.0
+2026-12-15T02:36:00.9898088Z [1m[92m  Downloaded[0m walkdir v2.5.1
+2026-12-15T02:36:01.3512699Z [1m[92m  Downloaded[0m web_atoms v0.3.0
+2026-12-15T02:36:01.6091193Z [1m[92m  Downloaded[0m windows-core v0.62.2
+2026-12-15T02:36:02.0261505Z [1m[92m  Downloaded[0m winreg v0.56.0
+2026-12-15T02:36:02.2002099Z [1m[92m  Downloaded[0m yoke v0.8.4
+2026-12-15T02:36:02.7230454Z [1m[92m  Downloaded[0m alloc-stdlib v0.3.0
+2026-12-15T02:36:02.8117662Z [1m[92m  Downloaded[0m cargo-platform v0.3.3
+2026-12-15T02:36:02.8303569Z [1m[92m  Downloaded[0m cfg-if v1.0.5
+2026-12-15T02:36:02.8989849Z [1m[92m  Downloaded[0m cssparser-macros v0.7.1
+2026-12-15T02:36:02.9050044Z [1m[92m  Downloaded[0m darling_macro v0.24.1
+2026-12-15T02:36:02.9210011Z [1m[92m  Downloaded[0m dirs v7.0.0
+2026-12-15T02:36:02.9313568Z [1m[92m  Downloaded[0m dunce v1.0.5
+2026-12-15T02:36:02.9868901Z [1m[92m  Downloaded[0m ident_case v1.0.1
+2026-12-15T02:36:04.0183597Z [1m[92m  Downloaded[0m infer v0.22.0
+2026-12-15T02:36:04.9500682Z [1m[92m  Downloaded[0m lock_api v0.4.14
+2026-12-15T02:36:04.9501247Z [1m[92m  Downloaded[0m markup5ever v0.40.0
+2026-12-15T02:36:04.9501706Z [1m[92m  Downloaded[0m phf v0.14.0
+2026-12-15T02:36:04.9502077Z [1m[92m  Downloaded[0m phf_codegen v0.14.0
+2026-12-15T02:36:04.9502466Z [1m[92m  Downloaded[0m pkg-config v0.3.34
+2026-12-15T02:36:04.9502877Z [1m[92m  Downloaded[0m powerfmt v0.2.1
+2026-12-15T02:36:04.9503322Z [1m[92m  Downloaded[0m raw-window-handle v0.6.2
+2026-12-15T02:36:04.9503780Z [1m[92m  Downloaded[0m serde_core v1.0.230
+2026-12-15T02:36:04.9504228Z [1m[92m  Downloaded[0m serde_derive v1.0.230
+2026-12-15T02:36:04.9504646Z [1m[92m  Downloaded[0m smallvec v1.16.6
+2026-12-15T02:36:04.9505054Z [1m[92m  Downloaded[0m socket2 v0.6.7
+2026-12-15T02:36:04.9505491Z [1m[92m  Downloaded[0m tauri-build v2.8.1
+2026-12-15T02:36:04.9505936Z [1m[92m  Downloaded[0m tauri-codegen v2.8.1
+2026-12-15T02:36:04.9506369Z [1m[92m  Downloaded[0m tauri-macros v2.8.1
+2026-12-15T02:36:04.9506771Z [1m[92m  Downloaded[0m tendril v0.5.1
+2026-12-15T02:36:04.9507144Z [1m[92m  Downloaded[0m ahash v0.8.17
+2026-12-15T02:36:04.9507531Z [1m[92m  Downloaded[0m dtoa-short v0.3.5
+2026-12-15T02:36:04.9507919Z [1m[92m  Downloaded[0m icu_provider v2.4.0
+2026-12-15T02:36:04.9508345Z [1m[92m  Downloaded[0m idna_adapter v1.2.2
+2026-12-15T02:36:04.9508757Z [1m[92m  Downloaded[0m litemap v0.8.3
+2026-12-15T02:36:04.9509139Z [1m[92m  Downloaded[0m log v0.4.35
+2026-12-15T02:36:04.9509517Z [1m[92m  Downloaded[0m once_cell v1.21.4
+2026-12-15T02:36:04.9510001Z [1m[92m  Downloaded[0m tauri-runtime-wry v2.14.0
+2026-12-15T02:36:04.9510471Z [1m[92m  Downloaded[0m toml v1.2.3+spec-1.1.0
+2026-12-15T02:36:04.9510898Z [1m[92m  Downloaded[0m tray-icon v0.27.0
+2026-12-15T02:36:04.9519709Z [1m[92m  Downloaded[0m url v2.5.9
+2026-12-15T02:36:04.9520150Z [1m[92m  Downloaded[0m uuid v1.29.3
+2026-12-15T02:36:04.9520579Z [1m[92m  Downloaded[0m zerotrie v0.2.5
+2026-12-15T02:36:04.9629083Z [1m[92m  Downloaded[0m dirs-sys v0.5.0
+2026-12-15T02:36:06.4266260Z [1m[92m  Downloaded[0m dpi v0.1.2
+2026-12-15T02:36:06.4348168Z [1m[92m  Downloaded[0m equivalent v1.0.3
+2026-12-15T02:36:06.4474835Z [1m[92m  Downloaded[0m fnv v1.0.7
+2026-12-15T02:36:06.4545605Z [1m[92m  Downloaded[0m form_urlencoded v1.2.3
+2026-12-15T02:36:06.4607481Z [1m[92m  Downloaded[0m heck v0.5.0
+2026-12-15T02:36:06.4737228Z [1m[92m  Downloaded[0m icu_normalizer_data v2.4.0
+2026-12-15T02:36:06.4938935Z [1m[92m  Downloaded[0m new_debug_unreachable v1.0.6
+2026-12-15T02:36:06.5028109Z [1m[92m  Downloaded[0m option-ext v0.2.0
+2026-12-15T02:36:06.5825003Z [1m[92m  Downloaded[0m phf_macros v0.14.0
+2026-12-15T02:36:06.6171190Z [1m[92m  Downloaded[0m precomputed-hash v0.1.1
+2026-12-15T02:36:06.6287095Z [1m[92m  Downloaded[0m quote v1.0.47
+2026-12-15T02:36:06.7900318Z [1m[92m  Downloaded[0m rustc-hash v2.1.4
+2026-12-15T02:36:06.8191749Z [1m[92m  Downloaded[0m rustc_version v0.4.1
+2026-12-15T02:36:06.8392087Z [1m[92m  Downloaded[0m serde-untagged v0.1.9
+2026-12-15T02:36:06.8724698Z [1m[92m  Downloaded[0m typenum v1.20.1
+2026-12-15T02:36:06.9065994Z [1m[92m  Downloaded[0m block-buffer v0.12.2
+2026-12-15T02:36:06.9206578Z [1m[92m  Downloaded[0m byteorder v1.5.1
+2026-12-15T02:36:06.9323454Z [1m[92m  Downloaded[0m displaydoc v0.2.7
+2026-12-15T02:36:06.9506086Z [1m[92m  Downloaded[0m erased-serde v0.4.11
+2026-12-15T02:36:06.9853474Z [1m[92m  Downloaded[0m foldhash v0.2.0
+2026-12-15T02:36:06.9967941Z [1m[92m  Downloaded[0m json-patch v5.0.0
+2026-12-15T02:36:07.0041272Z [1m[92m  Downloaded[0m parking_lot v0.12.5
+2026-12-15T02:36:07.0235757Z [1m[92m  Downloaded[0m phf_generator v0.14.0
+2026-12-15T02:36:07.0327577Z [1m[92m  Downloaded[0m unicode-segmentation v1.14.0
+2026-12-15T02:36:07.0526312Z [1m[92m  Downloaded[0m zerovec v0.11.9
+2026-12-15T02:36:07.1066551Z [1m[92m  Downloaded[0m bit-set v0.11.1
+2026-12-15T02:36:07.1183627Z [1m[92m  Downloaded[0m bit-vec v0.10.2
+2026-12-15T02:36:07.1551079Z [1m[92m  Downloaded[0m deranged v0.5.9
+2026-12-15T02:36:07.1639436Z [1m[92m  Downloaded[0m fallible-iterator v0.3.0
+2026-12-15T02:36:07.1737168Z [1m[92m  Downloaded[0m indexmap v2.15.0
+2026-12-15T02:36:07.2110038Z [1m[92m  Downloaded[0m num-conv v0.2.2
+2026-12-15T02:36:07.2182516Z [1m[92m  Downloaded[0m percent-encoding v2.3.2
+2026-12-15T02:36:07.3390986Z [1m[92m  Downloaded[0m same-file v1.0.6
+2026-12-15T02:36:07.3553094Z [1m[92m  Downloaded[0m serde_json v1.0.157
+2026-12-15T02:36:07.5249693Z [1m[92m  Downloaded[0m cargo_metadata v0.23.1
+2026-12-15T02:36:07.5445416Z [1m[92m  Downloaded[0m cpufeatures v0.3.2
+2026-12-15T02:36:07.5883661Z [1m[92m  Downloaded[0m digest v0.11.3
+2026-12-15T02:36:07.6981103Z [1m[92m  Downloaded[0m dtoa v1.0.11
+2026-12-15T02:36:07.7139354Z [1m[92m  Downloaded[0m embed-resource v3.0.12
+2026-12-15T02:36:07.7341553Z [1m[92m  Downloaded[0m fastrand v2.5.0
+2026-12-15T02:36:07.7445496Z [1m[92m  Downloaded[0m glob v0.3.4
+2026-12-15T02:36:07.7580942Z [1m[92m  Downloaded[0m hashlink v0.9.1
+2026-12-15T02:36:07.7818156Z [1m[92m  Downloaded[0m miniz_oxide v0.8.9
+2026-12-15T02:36:07.8033583Z [1m[92m  Downloaded[0m miniz_oxide v0.9.1
+2026-12-15T02:36:07.8248971Z [1m[92m  Downloaded[0m parking_lot_core v0.9.12
+2026-12-15T02:36:07.8477249Z [1m[92m  Downloaded[0m phf_shared v0.14.0
+2026-12-15T02:36:07.8554586Z [1m[92m  Downloaded[0m pin-project-lite v0.2.19
+2026-12-15T02:36:07.9263186Z [1m[92m  Downloaded[0m schemars_derive v0.8.22
+2026-12-15T02:36:08.2125084Z [1m[92m  Downloaded[0m semver v1.0.28
+2026-12-15T02:36:08.2325423Z [1m[92m  Downloaded[0m tauri-utils v2.11.1
+2026-12-15T02:36:08.2747845Z [1m[92m  Downloaded[0m winnow v1.0.5
+2026-12-15T02:36:08.3769486Z [1m[92m  Downloaded[0m aho-corasick v1.1.5
+2026-12-15T02:36:08.4168855Z [1m[92m  Downloaded[0m anyhow v1.0.105
+2026-12-15T02:36:08.4788788Z [1m[92m  Downloaded[0m camino v1.2.6
+2026-12-15T02:36:08.4916163Z [1m[92m  Downloaded[0m cargo_toml v1.0.1
+2026-12-15T02:36:08.5026509Z [1m[92m  Downloaded[0m cookie v0.18.4
+2026-12-15T02:36:08.5215604Z [1m[92m  Downloaded[0m crossbeam-utils v0.8.23
+2026-12-15T02:36:08.5461770Z [1m[92m  Downloaded[0m ctor v1.0.14
+2026-12-15T02:36:08.5660009Z [1m[92m  Downloaded[0m fdeflate v0.3.7
+2026-12-15T02:36:08.5801613Z [1m[92m  Downloaded[0m find-msvc-tools v0.1.18
+2026-12-15T02:36:08.6141211Z [1m[92m  Downloaded[0m hybrid-array v0.4.16
+2026-12-15T02:36:08.6842510Z [1m[92m  Downloaded[0m itoa v1.0.19
+2026-12-15T02:36:08.6944169Z [1m[92m  Downloaded[0m plist v1.10.5
+2026-12-15T02:36:08.7284660Z [1m[92m  Downloaded[0m proc-macro2 v1.0.107
+2026-12-15T02:36:08.7510327Z [1m[92m  Downloaded[0m schemars v0.8.22
+2026-12-15T02:36:08.8682260Z [1m[92m  Downloaded[0m selectors v0.41.0
+2026-12-15T02:36:08.8810464Z [1m[92m  Downloaded[0m bitflags v2.13.2
+2026-12-15T02:36:08.9197027Z [1m[92m  Downloaded[0m const-oid v0.10.3
+2026-12-15T02:36:08.9346160Z [1m[92m  Downloaded[0m cssparser v0.38.0
+2026-12-15T02:36:08.9504687Z [1m[92m  Downloaded[0m darling v0.24.1
+2026-12-15T02:36:09.0126047Z [1m[92m  Downloaded[0m getrandom v0.3.4
+2026-12-15T02:36:09.0459325Z [1m[92m  Downloaded[0m getrandom v0.4.4
+2026-12-15T02:36:09.1013383Z [1m[92m  Downloaded[0m ico v0.6.0
+2026-12-15T02:36:09.1227207Z [1m[92m  Downloaded[0m icu_locale_core v2.4.0
+2026-12-15T02:36:09.1790952Z [1m[92m  Downloaded[0m icu_properties v2.4.0
+2026-12-15T02:36:09.2043278Z [1m[92m  Downloaded[0m icu_properties_data v2.4.0
+2026-12-15T02:36:09.8748535Z [1m[92m  Downloaded[0m serde_with v3.25.0
+2026-12-15T02:36:09.9905119Z [1m[92m  Downloaded[0m zlib-rs v0.6.9
+2026-12-15T02:36:10.0299964Z [1m[92m  Downloaded[0m base64 v0.23.1
+2026-12-15T02:36:10.0561296Z [1m[92m  Downloaded[0m bytes v1.12.2
+2026-12-15T02:36:10.0943922Z [1m[92m  Downloaded[0m cfb v0.14.0
+2026-12-15T02:36:10.1248076Z [1m[92m  Downloaded[0m crc32fast v1.5.6
+2026-12-15T02:36:10.1415354Z [1m[92m  Downloaded[0m crossbeam-channel v0.5.17
+2026-12-15T02:36:10.1725232Z [1m[92m  Downloaded[0m darling_core v0.24.1
+2026-12-15T02:36:10.2335456Z [1m[92m  Downloaded[0m derive_more v2.1.1
+2026-12-15T02:36:10.3556582Z [1m[92m  Downloaded[0m idna v1.1.0
+2026-12-15T02:36:10.3713728Z [1m[92m  Downloaded[0m serde v1.0.230
+2026-12-15T02:36:10.3951001Z [1m[92m  Downloaded[0m vcpkg v0.2.15
+2026-12-15T02:36:11.3267341Z [1m[92m  Downloaded[0m wry v0.58.2
+2026-12-15T02:36:11.4116723Z [1m[92m  Downloaded[0m derive_more-impl v2.1.1
+2026-12-15T02:36:11.4510871Z [1m[92m  Downloaded[0m flate2 v1.1.11
+2026-12-15T02:36:11.4894947Z [1m[92m  Downloaded[0m http v1.6.0
+2026-12-15T02:36:11.5136385Z [1m[92m  Downloaded[0m icu_collections v2.4.0
+2026-12-15T02:36:11.5682088Z [1m[92m  Downloaded[0m keyboard-types v0.8.3
+2026-12-15T02:36:11.5891134Z [1m[92m  Downloaded[0m memchr v2.8.4
+2026-12-15T02:36:11.7522390Z [1m[92m  Downloaded[0m muda v0.22.2
+2026-12-15T02:36:11.7982411Z [1m[92m  Downloaded[0m html5ever v0.40.1
+2026-12-15T02:36:11.8241680Z [1m[92m  Downloaded[0m mime v0.3.18
+2026-12-15T02:36:11.8403883Z [1m[92m  Downloaded[0m png v0.18.1
+2026-12-15T02:36:11.8694210Z [1m[92m  Downloaded[0m time v0.3.55
+2026-12-15T02:36:11.9887890Z [1m[92m  Downloaded[0m hashbrown v0.14.5
+2026-12-15T02:36:12.0178398Z [1m[92m  Downloaded[0m jsonptr v0.8.2
+2026-12-15T02:36:12.4501729Z [1m[92m  Downloaded[0m mio v1.2.6
+2026-12-15T02:36:12.4931114Z [1m[92m  Downloaded[0m regex v1.13.2
+2026-12-15T02:36:12.5366626Z [1m[92m  Downloaded[0m tao v0.38.0
+2026-12-15T02:36:12.6197884Z [1m[92m  Downloaded[0m syn v2.0.119
+2026-12-15T02:36:12.6883955Z [1m[92m  Downloaded[0m syn v3.0.10
+2026-12-15T02:36:12.7574884Z [1m[92m  Downloaded[0m cc v1.14.0
+2026-12-15T02:36:12.7827195Z [1m[92m  Downloaded[0m dom_query v0.30.0
+2026-12-15T02:36:12.8314564Z [1m[92m  Downloaded[0m hashbrown v0.17.2
+2026-12-15T02:36:12.8708920Z [1m[92m  Downloaded[0m rusqlite v0.32.1
+2026-12-15T02:36:12.9475544Z [1m[92m  Downloaded[0m zerocopy v0.8.66
+2026-12-15T02:36:13.1891474Z [1m[92m  Downloaded[0m tauri v2.13.1
+2026-12-15T02:36:13.3844813Z [1m[92m  Downloaded[0m quick-xml v0.42.0
+2026-12-15T02:36:13.7778478Z [1m[92m  Downloaded[0m brotli-decompressor v6.4.2
+2026-12-15T02:36:13.8136517Z [1m[92m  Downloaded[0m regex-syntax v0.8.12
+2026-12-15T02:36:13.8435039Z [1m[92m  Downloaded[0m icu_normalizer v2.4.0
+2026-12-15T02:36:13.8739008Z [1m[92m  Downloaded[0m regex-automata v0.4.19
+2026-12-15T02:36:13.9459094Z [1m[92m  Downloaded[0m brotli v9.1.5
+2026-12-15T02:36:14.0190890Z [1m[92m  Downloaded[0m libc v0.2.191
+2026-12-15T02:36:14.3488967Z [1m[92m  Downloaded[0m tokio v1.54.2
+2026-12-15T02:36:14.6903313Z [1m[92m  Downloaded[0m window-vibrancy v0.8.1
+2026-12-15T02:36:14.7232689Z [1m[92m  Downloaded[0m windows-sys v0.101.0
+2026-12-15T02:36:15.4694389Z [1m[92m  Downloaded[0m windows-sys v0.61.2
+2026-12-15T02:36:15.9861195Z [1m[92m  Downloaded[0m libsqlite3-sys v0.30.1
+2026-12-15T02:36:16.0584854Z [1m[92m  Downloaded[0m webview2-com-sys v0.39.1
+2026-12-15T02:36:16.1389292Z [1m[92m  Downloaded[0m windows v0.62.2
+2026-12-15T02:36:19.2173817Z [1m[92m   Compiling[0m proc-macro2 v1.0.107
+2026-12-15T02:36:19.2175630Z [1m[92m   Compiling[0m quote v1.0.47
+2026-12-15T02:36:30.2080812Z [1m[92m   Compiling[0m unicode-ident v1.0.27
+2026-12-15T02:36:31.4992426Z [1m[92m   Compiling[0m serde_core v1.0.230
+2026-12-15T02:36:34.5308349Z [1m[92m   Compiling[0m syn v3.0.10
+2026-12-15T02:36:35.2731435Z [1m[92m   Compiling[0m syn v2.0.119
+2026-12-15T02:36:41.3697214Z [1m[92m   Compiling[0m synstructure v0.14.0
+2026-12-15T02:36:41.6189222Z [1m[92m   Compiling[0m zerovec-derive v0.11.7
+2026-12-15T02:36:42.2589615Z [1m[92m   Compiling[0m zerofrom-derive v0.1.8
+2026-12-15T02:36:43.0492230Z [1m[92m   Compiling[0m yoke-derive v0.8.4
+2026-12-15T02:36:43.8794610Z [1m[92m   Compiling[0m displaydoc v0.2.7
+2026-12-15T02:36:44.4659851Z [1m[92m   Compiling[0m serde_derive v1.0.230
+2026-12-15T02:36:45.0648852Z [1m[92m   Compiling[0m cfg-if v1.0.5
+2026-12-15T02:36:48.7012364Z [1m[92m   Compiling[0m icu_normalizer_data v2.4.0
+2026-12-15T02:36:49.2165165Z [1m[92m   Compiling[0m siphasher v1.0.5
+2026-12-15T02:36:49.2165722Z [1m[92m   Compiling[0m icu_properties_data v2.4.0
+2026-12-15T02:36:49.2166194Z [1m[92m   Compiling[0m phf_shared v0.14.0
+2026-12-15T02:36:49.2277879Z [1m[92m   Compiling[0m stable_deref_trait v1.2.1
+2026-12-15T02:36:49.3126863Z [1m[92m   Compiling[0m fastrand v2.5.0
+2026-12-15T02:36:49.3377925Z [1m[92m   Compiling[0m thiserror v2.0.21
+2026-12-15T02:36:49.4704204Z [1m[92m   Compiling[0m phf_generator v0.14.0
+2026-12-15T02:36:49.6779112Z [1m[92m   Compiling[0m windows-link v0.2.1
+2026-12-15T02:36:49.6853002Z [1m[92m   Compiling[0m zmij v1.0.23
+2026-12-15T02:36:49.7342015Z [1m[92m   Compiling[0m zerofrom v0.1.8
+2026-12-15T02:36:49.8993062Z [1m[92m   Compiling[0m smallvec v1.16.6
+2026-12-15T02:36:49.9582352Z [1m[92m   Compiling[0m yoke v0.8.4
+2026-12-15T02:36:50.1281192Z [1m[92m   Compiling[0m thiserror-impl v2.0.21
+2026-12-15T02:36:50.2362265Z [1m[92m   Compiling[0m parking_lot_core v0.9.12
+2026-12-15T02:36:50.5433390Z [1m[92m   Compiling[0m memchr v2.8.4
+2026-12-15T02:36:54.9927230Z [1m[92m   Compiling[0m zerovec v0.11.9
+2026-12-15T02:36:54.9927800Z [1m[92m   Compiling[0m phf_macros v0.14.0
+2026-12-15T02:36:54.9928257Z [1m[92m   Compiling[0m typeid v1.0.3
+2026-12-15T02:36:54.9928679Z [1m[92m   Compiling[0m serde v1.0.230
+2026-12-15T02:36:54.9929076Z [1m[92m   Compiling[0m num-conv v0.2.2
+2026-12-15T02:36:54.9929486Z [1m[92m   Compiling[0m time-core v0.1.9
+2026-12-15T02:36:54.9930514Z [1m[92m   Compiling[0m tinystr v0.8.5
+2026-12-15T02:36:54.9931344Z [1m[92m   Compiling[0m ident_case v1.0.1
+2026-12-15T02:36:54.9931763Z [1m[92m   Compiling[0m litemap v0.8.3
+2026-12-15T02:36:54.9932142Z [1m[92m   Compiling[0m itoa v1.0.19
+2026-12-15T02:36:54.9932542Z [1m[92m   Compiling[0m utf_types v1.0.0
+2026-12-15T02:36:54.9932983Z [1m[92m   Compiling[0m erased-serde v0.4.11
+2026-12-15T02:36:54.9933395Z [1m[92m   Compiling[0m strsim v0.11.1
+2026-12-15T02:36:54.9933780Z [1m[92m   Compiling[0m writeable v0.6.4
+2026-12-15T02:36:54.9934235Z [1m[92m   Compiling[0m icu_locale_core v2.4.0
+2026-12-15T02:36:54.9934695Z [1m[92m   Compiling[0m darling_core v0.24.1
+2026-12-15T02:36:55.8213279Z [1m[92m   Compiling[0m utf8_iter v1.1.0
+2026-12-15T02:36:56.6920699Z [1m[92m   Compiling[0m potential_utf v0.1.6
+2026-12-15T02:36:56.8319058Z [1m[92m   Compiling[0m zerotrie v0.2.5
+2026-12-15T02:36:57.6078963Z [1m[92m   Compiling[0m icu_provider v2.4.0
+2026-12-15T02:36:57.9882945Z [1m[92m   Compiling[0m icu_collections v2.4.0
+2026-12-15T02:36:58.6604281Z [1m[92m   Compiling[0m darling_macro v0.24.1
+2026-12-15T02:36:59.2011143Z [1m[92m   Compiling[0m new_debug_unreachable v1.0.6
+2026-12-15T02:36:59.2552762Z [1m[92m   Compiling[0m scopeguard v1.2.0
+2026-12-15T02:36:59.3325402Z [1m[92m   Compiling[0m anyhow v1.0.105
+2026-12-15T02:36:59.6297638Z [1m[92m   Compiling[0m lock_api v0.4.14
+2026-12-15T02:36:59.9243102Z [1m[92m   Compiling[0m darling v0.24.1
+2026-12-15T02:37:00.2964098Z [1m[92m   Compiling[0m phf v0.14.0
+2026-12-15T02:37:00.4511378Z [1m[92m   Compiling[0m windows-sys v0.61.2
+2026-12-15T02:37:00.9621139Z [1m[92m   Compiling[0m string_cache_codegen v0.11.2
+2026-12-15T02:37:01.4110676Z [1m[92m   Compiling[0m phf_codegen v0.14.0
+2026-12-15T02:37:01.5282227Z [1m[92m   Compiling[0m getrandom v0.4.4
+2026-12-15T02:37:01.7885988Z [1m[92m   Compiling[0m precomputed-hash v0.1.1
+2026-12-15T02:37:01.8554259Z [1m[92m   Compiling[0m serde_json v1.0.157
+2026-12-15T02:37:02.1858129Z [1m[92m   Compiling[0m web_atoms v0.3.0
+2026-12-15T02:37:03.4341940Z [1m[92m   Compiling[0m parking_lot v0.12.5
+2026-12-15T02:37:03.9122294Z [1m[92m   Compiling[0m serde_with_macros v3.25.0
+2026-12-15T02:37:05.1231449Z [1m[92m   Compiling[0m icu_properties v2.4.0
+2026-12-15T02:37:05.2642320Z [1m[92m   Compiling[0m icu_normalizer v2.4.0
+2026-12-15T02:37:05.9567551Z [1m[92m   Compiling[0m semver v1.0.28
+2026-12-15T02:37:06.3407550Z [1m[92m   Compiling[0m libc v0.2.191
+2026-12-15T02:37:06.8223218Z [1m[92m   Compiling[0m winnow v1.0.5
+2026-12-15T02:37:07.0845030Z [1m[92m   Compiling[0m find-msvc-tools v0.1.18
+2026-12-15T02:37:08.2002657Z [1m[92m   Compiling[0m shlex v2.0.1
+2026-12-15T02:37:08.3904337Z [1m[92m   Compiling[0m cc v1.14.0
+2026-12-15T02:37:09.2963839Z [1m[92m   Compiling[0m toml_parser v1.1.7+spec-1.1.0
+2026-12-15T02:37:10.1059559Z [1m[92m   Compiling[0m idna_adapter v1.2.2
+2026-12-15T02:37:10.2340326Z [1m[92m   Compiling[0m string_cache v0.11.0
+2026-12-15T02:37:13.2738819Z [1m[92m   Compiling[0m serde_spanned v1.1.3
+2026-12-15T02:37:13.3824812Z [1m[92m   Compiling[0m toml_datetime v1.1.3+spec-1.1.0
+2026-12-15T02:37:13.6855463Z [1m[92m   Compiling[0m toml_writer v1.2.0+spec-1.1.0
+2026-12-15T02:37:14.2079353Z [1m[92m   Compiling[0m dtoa v1.0.11
+2026-12-15T02:37:14.3356689Z [1m[92m   Compiling[0m version_check v0.9.5
+2026-12-15T02:37:14.6598108Z [1m[92m   Compiling[0m percent-encoding v2.3.2
+2026-12-15T02:37:15.5446799Z [1m[92m   Compiling[0m bitflags v2.13.2
+2026-12-15T02:37:16.1291343Z [1m[92m   Compiling[0m log v0.4.35
+2026-12-15T02:37:23.9590907Z [1m[92m   Compiling[0m form_urlencoded v1.2.3
+2026-12-15T02:37:28.4192395Z [1m[92m   Compiling[0m dtoa-short v0.3.5
+2026-12-15T02:37:28.4192913Z [1m[92m   Compiling[0m toml v1.2.3+spec-1.1.0
+2026-12-15T02:37:28.4193331Z [1m[92m   Compiling[0m uuid v1.29.3
+2026-12-15T02:37:28.4194068Z [1m[92m   Compiling[0m idna v1.1.0
+2026-12-15T02:37:28.4194465Z [1m[92m   Compiling[0m tendril v0.5.1
+2026-12-15T02:37:28.4194887Z [1m[92m   Compiling[0m aho-corasick v1.1.5
+2026-12-15T02:37:28.4195336Z [1m[92m   Compiling[0m windows-strings v0.5.1
+2026-12-15T02:37:28.4195800Z [1m[92m   Compiling[0m windows-result v0.4.1
+2026-12-15T02:37:28.4196250Z [1m[92m   Compiling[0m windows-interface v0.59.3
+2026-12-15T02:37:29.8102804Z [1m[92m   Compiling[0m windows-implement v0.60.2
+2026-12-15T02:37:30.0236282Z [1m[92m   Compiling[0m derive_more-impl v2.1.1
+2026-12-15T02:37:31.0385364Z [1m[92m   Compiling[0m cssparser-macros v0.7.1
+2026-12-15T02:37:31.4876921Z [1m[92m   Compiling[0m alloc-no-stdlib v3.0.0
+2026-12-15T02:37:31.5283074Z [1m[92m   Compiling[0m regex-syntax v0.8.12
+2026-12-15T02:37:31.5769658Z [1m[92m   Compiling[0m camino v1.2.6
+2026-12-15T02:37:32.0143166Z [1m[92m   Compiling[0m alloc-stdlib v0.3.0
+2026-12-15T02:37:32.1051653Z [1m[92m   Compiling[0m cssparser v0.38.0
+2026-12-15T02:37:33.1671645Z [1m[92m   Compiling[0m derive_more v2.1.1
+2026-12-15T02:37:33.2942255Z [1m[92m   Compiling[0m windows-core v0.62.2
+2026-12-15T02:37:34.5039135Z [1m[92m   Compiling[0m regex-automata v0.4.19
+2026-12-15T02:37:36.2093335Z [1m[92m   Compiling[0m markup5ever v0.40.0
+2026-12-15T02:37:36.4960087Z [1m[92m   Compiling[0m url v2.5.9
+2026-12-15T02:37:41.6507055Z [1m[92m   Compiling[0m winapi-util v0.1.11
+2026-12-15T02:37:41.6507575Z [1m[92m   Compiling[0m servo_arc v0.5.0
+2026-12-15T02:37:41.6508480Z [1m[92m   Compiling[0m serde_derive_internals v0.29.1
+2026-12-15T02:37:41.6508984Z [1m[92m   Compiling[0m web-time v1.1.0
+2026-12-15T02:37:41.6509442Z [1m[92m   Compiling[0m deranged v0.5.9
+2026-12-15T02:37:41.6509869Z [1m[92m   Compiling[0m powerfmt v0.2.1
+2026-12-15T02:37:41.6510294Z [1m[92m   Compiling[0m equivalent v1.0.3
+2026-12-15T02:37:41.6510748Z [1m[92m   Compiling[0m bit-vec v0.10.2
+2026-12-15T02:37:41.6511244Z [1m[92m   Compiling[0m rustc-hash v2.1.4
+2026-12-15T02:37:41.6511661Z [1m[92m   Compiling[0m schemars v0.8.22
+2026-12-15T02:37:41.6512153Z [1m[92m   Compiling[0m fnv v1.0.7
+2026-12-15T02:37:41.6512601Z [1m[92m   Compiling[0m hashbrown v0.17.2
+2026-12-15T02:37:41.6512999Z [1m[92m   Compiling[0m cfb v0.14.0
+2026-12-15T02:37:41.9770711Z [1m[92m   Compiling[0m indexmap v2.15.0
+2026-12-15T02:37:42.2455376Z [1m[92m   Compiling[0m bit-set v0.11.1
+2026-12-15T02:37:42.4534894Z [1m[92m   Compiling[0m selectors v0.41.0
+2026-12-15T02:37:42.8899756Z [1m[92m   Compiling[0m time v0.3.55
+2026-12-15T02:37:47.0566763Z [1m[92m   Compiling[0m schemars_derive v0.8.22
+2026-12-15T02:37:47.0567386Z [1m[92m   Compiling[0m same-file v1.0.6
+2026-12-15T02:37:47.0567891Z [1m[92m   Compiling[0m regex v1.13.2
+2026-12-15T02:37:47.0568297Z [1m[92m   Compiling[0m html5ever v0.40.1
+2026-12-15T02:37:47.0568759Z [1m[92m   Compiling[0m brotli-decompressor v6.4.2
+2026-12-15T02:37:48.3619960Z [1m[92m   Compiling[0m jsonptr v0.8.2
+2026-12-15T02:37:49.0856291Z [1m[92m   Compiling[0m quick-xml v0.42.0
+2026-12-15T02:37:49.0971229Z [1m[92m   Compiling[0m cargo-platform v0.3.3
+2026-12-15T02:37:49.4095521Z [1m[92m   Compiling[0m dunce v1.0.5
+2026-12-15T02:37:49.8591975Z [1m[92m   Compiling[0m base64 v0.23.1
+2026-12-15T02:37:50.3221517Z [1m[92m   Compiling[0m foldhash v0.2.0
+2026-12-15T02:37:50.5710550Z [1m[92m   Compiling[0m tauri-utils v2.11.1
+2026-12-15T02:37:50.5828166Z [1m[92m   Compiling[0m dyn-clone v1.0.20
+2026-12-15T02:37:50.6863933Z [1m[92m   Compiling[0m bytes v1.12.2
+2026-12-15T02:37:51.5078689Z [1m[92m   Compiling[0m http v1.6.0
+2026-12-15T02:37:52.6405894Z [1m[92m   Compiling[0m dom_query v0.30.0
+2026-12-15T02:37:52.8092866Z [1m[92m   Compiling[0m plist v1.10.5
+2026-12-15T02:37:54.0739784Z [1m[92m   Compiling[0m cargo_metadata v0.23.1
+2026-12-15T02:37:55.2999108Z [1m[92m   Compiling[0m json-patch v5.0.0
+2026-12-15T02:37:55.8517674Z [1m[92m   Compiling[0m brotli v9.1.5
+2026-12-15T02:37:56.1691253Z [1m[92m   Compiling[0m urlpattern v0.6.0
+2026-12-15T02:37:57.1371463Z [1m[92m   Compiling[0m serde-untagged v0.1.9
+2026-12-15T02:37:57.4428788Z [1m[92m   Compiling[0m walkdir v2.5.1
+2026-12-15T02:38:00.7642996Z [1m[92m   Compiling[0m infer v0.22.0
+2026-12-15T02:38:01.3997612Z [1m[92m   Compiling[0m serde_with v3.25.0
+2026-12-15T02:38:02.3515842Z [1m[92m   Compiling[0m windows-threading v0.2.1
+2026-12-15T02:38:02.7833971Z [1m[92m   Compiling[0m glob v0.3.4
+2026-12-15T02:38:03.2283493Z [1m[92m   Compiling[0m simd-adler32 v0.3.10
+2026-12-15T02:38:03.4536458Z [1m[92m   Compiling[0m ctor v1.0.14
+2026-12-15T02:38:09.2200560Z [1m[92m   Compiling[0m windows-future v0.3.2
+2026-12-15T02:38:11.0160614Z [1m[92m   Compiling[0m windows-collections v0.3.2
+2026-12-15T02:38:11.6844520Z [1m[92m   Compiling[0m windows-numerics v0.3.1
+2026-12-15T02:38:11.9623860Z [1m[92m   Compiling[0m vswhom-sys v0.1.3
+2026-12-15T02:38:12.6627312Z [1m[92m   Compiling[0m time-macros v0.2.32
+2026-12-15T02:38:16.6402144Z [1m[92m   Compiling[0m typenum v1.20.1
+2026-12-15T02:38:18.5072369Z [1m[92m   Compiling[0m adler2 v2.0.1
+2026-12-15T02:38:18.7805652Z [1m[92m   Compiling[0m crc32fast v1.5.6
+2026-12-15T02:38:24.4546528Z [1m[92m   Compiling[0m hybrid-array v0.4.16
+2026-12-15T02:38:25.8597377Z [1m[92m   Compiling[0m windows v0.62.2
+2026-12-15T02:38:55.6285082Z [1m[92m   Compiling[0m webview2-com-sys v0.39.1
+2026-12-15T02:39:10.1518392Z [1m[92m   Compiling[0m crossbeam-utils v0.8.23
+2026-12-15T02:39:25.2539689Z [1m[92m   Compiling[0m miniz_oxide v0.9.1
+2026-12-15T02:39:26.6150291Z [1m[92m   Compiling[0m cookie v0.18.4
+2026-12-15T02:39:26.8464956Z [1m[92m   Compiling[0m dpi v0.1.2
+2026-12-15T02:39:28.8137708Z [1m[92m   Compiling[0m raw-window-handle v0.6.2
+2026-12-15T02:39:29.8333141Z [1m[92m   Compiling[0m zerocopy v0.8.66
+2026-12-15T02:39:31.8183026Z [1m[92m   Compiling[0m cpufeatures v0.3.2
+2026-12-15T02:39:32.3886407Z [1m[92m   Compiling[0m windows-link v0.101.0
+2026-12-15T02:39:32.4777513Z [1m[92m   Compiling[0m windows-sys v0.101.0
+2026-12-15T02:39:38.7459681Z [1m[92m   Compiling[0m flate2 v1.1.11
+2026-12-15T02:39:39.3478456Z [1m[92m   Compiling[0m vswhom v0.1.0
+2026-12-15T02:40:18.2216651Z [1m[92m   Compiling[0m block-buffer v0.12.2
+2026-12-15T02:40:19.0732989Z [1m[92m   Compiling[0m crypto-common v0.2.2
+2026-12-15T02:40:21.1450612Z [1m[92m   Compiling[0m miniz_oxide v0.8.9
+2026-12-15T02:40:22.4065614Z [1m[92m   Compiling[0m fdeflate v0.3.7
+2026-12-15T02:40:23.3916479Z [1m[92m   Compiling[0m ahash v0.8.17
+2026-12-15T02:40:24.4757191Z [1m[92m   Compiling[0m rustc_version v0.4.1
+2026-12-15T02:40:26.1278563Z [1m[92m   Compiling[0m winreg v0.56.0
+2026-12-15T02:40:29.3342611Z [1m[92m   Compiling[0m windows-version v0.1.7
+2026-12-15T02:40:32.3233324Z [1m[92m   Compiling[0m webview2-com-macros v0.8.1
+2026-12-15T02:40:33.7378066Z [1m[92m   Compiling[0m const-oid v0.10.3
+2026-12-15T02:40:34.1067585Z [1m[92m   Compiling[0m heck v0.5.0
+2026-12-15T02:40:35.6629075Z [1m[92m   Compiling[0m option-ext v0.2.0
+2026-12-15T02:40:38.9731437Z [1m[92m   Compiling[0m webview2-com v0.39.1
+2026-12-15T02:40:45.0977156Z [1m[92m   Compiling[0m dirs-sys v0.5.0
+2026-12-15T02:40:48.2528196Z [1m[92m   Compiling[0m digest v0.11.3
+2026-12-15T02:40:49.8186531Z [1m[92m   Compiling[0m embed-resource v3.0.12
+2026-12-15T02:40:50.0030929Z [1m[92m   Compiling[0m png v0.18.1
+2026-12-15T02:40:51.5995909Z [1m[92m   Compiling[0m crossbeam-channel v0.5.17
+2026-12-15T02:41:07.0344423Z [1m[92m   Compiling[0m tauri-runtime v2.13.1
+2026-12-15T02:41:07.3115923Z [1m[92m   Compiling[0m pkg-config v0.3.34
+2026-12-15T02:41:08.0842054Z [1m[92m   Compiling[0m byteorder v1.5.1
+2026-12-15T02:41:08.9044657Z [1m[92m   Compiling[0m vcpkg v0.2.15
+2026-12-15T02:41:10.0771489Z [1m[92m   Compiling[0m once_cell v1.21.4
+2026-12-15T02:41:10.3655098Z [1m[92m   Compiling[0m wry v0.58.2
+2026-12-15T02:41:13.1927253Z [1m[92m   Compiling[0m libsqlite3-sys v0.30.1
+2026-12-15T02:41:17.8461977Z [1m[92m   Compiling[0m ico v0.6.0
+2026-12-15T02:41:17.8463118Z [1m[92m   Compiling[0m sha2 v0.11.3
+2026-12-15T02:41:17.8501526Z [1m[92m   Compiling[0m tauri-winres v0.3.7
+2026-12-15T02:41:17.8795735Z [1m[92m   Compiling[0m dirs v7.0.0
+2026-12-15T02:41:17.8846466Z [1m[92m   Compiling[0m tauri v2.13.1
+2026-12-15T02:41:19.1326443Z [1m[92m   Compiling[0m cargo_toml v1.0.1
+2026-12-15T02:41:24.7509292Z [1m[92m   Compiling[0m muda v0.22.2
+2026-12-15T02:41:24.7510033Z [1m[92m   Compiling[0m tauri-runtime-wry v2.14.0
+2026-12-15T02:41:24.7510653Z [1m[92m   Compiling[0m getrandom v0.3.4
+2026-12-15T02:41:24.7511266Z [1m[92m   Compiling[0m static_vcruntime v3.0.0
+2026-12-15T02:41:24.7511905Z [1m[92m   Compiling[0m unicode-segmentation v1.14.0
+2026-12-15T02:41:28.9183090Z [1m[92m   Compiling[0m tao v0.38.0
+2026-12-15T02:41:34.1199753Z [1m[92m   Compiling[0m tauri-build v2.8.1
+2026-12-15T02:41:37.4565996Z [1m[92m   Compiling[0m tauri-codegen v2.8.1
+2026-12-15T02:42:11.9967613Z [1m[92m   Compiling[0m hashbrown v0.14.5
+2026-12-15T02:42:17.1415187Z [1m[92m   Compiling[0m keyboard-types v0.8.3
+2026-12-15T02:42:22.4474408Z [1m[92m   Compiling[0m serialize-to-javascript-impl v0.1.2
+2026-12-15T02:42:22.4507916Z [1m[92m   Compiling[0m pin-project-lite v0.2.19
+2026-12-15T02:42:22.6240072Z [1m[92m   Compiling[0m tokio v1.54.2
+2026-12-15T02:42:26.2856047Z [1m[92m   Compiling[0m serialize-to-javascript v0.1.2
+2026-12-15T02:42:42.0781972Z [1m[92m   Compiling[0m hashlink v0.9.1
+2026-12-15T02:42:42.0785840Z [1m[92m   Compiling[0m tauri-macros v2.8.1
+2026-12-15T02:42:42.0787345Z [1m[92m   Compiling[0m mimi-life-archive v1.0.0 (D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri)
+2026-12-15T02:42:42.0788268Z [1m[92m   Compiling[0m window-vibrancy v0.8.1
+2026-12-15T02:42:42.0788865Z [1m[92m   Compiling[0m serde_repr v0.1.21
+2026-12-15T02:42:42.0789486Z [1m[92m   Compiling[0m fallible-streaming-iterator v0.1.9
+2026-12-15T02:42:42.0790135Z [1m[92m   Compiling[0m fallible-iterator v0.3.0
+2026-12-15T02:42:42.3065135Z [1m[92m   Compiling[0m mime v0.3.18
+2026-12-15T02:42:42.3889261Z [1m[92m   Compiling[0m rusqlite v0.32.1
+2026-12-15T02:44:16.0592236Z [1m[92m    Finished[0m `release` profile [optimized] target(s) in 8m 20s
+2026-12-15T02:44:16.2524330Z        Built application at: D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\mimi-life-archive.exe
+2026-12-15T02:44:16.2787462Z         Info Patching D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\mimi-life-archive.exe with bundle type information: nsis
+2026-12-15T02:44:16.3107352Z  Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+2026-12-15T02:44:16.6788186Z         Info validating hash
+2026-12-15T02:44:16.6802621Z         Info extracting NSIS
+2026-12-15T02:44:16.9219234Z  Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip
+2026-12-15T02:44:17.1962338Z         Info validating hash
+2026-12-15T02:44:17.2010515Z         Info Target: x64
+2026-12-15T02:44:17.2086345Z  Downloading https://go.microsoft.com/fwlink/p/?LinkId=2124703
+2026-12-15T02:44:17.2798915Z      Running makensis to produce D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\bundle\nsis\咪咪 AI 人生档案_1.0.0_x64-setup.exe
+2026-12-15T02:44:22.2204969Z         Info Patching D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\mimi-life-archive.exe with bundle type information: msi
+2026-12-15T02:44:22.2322650Z         Info Verifying wix package
+2026-12-15T02:44:22.2323815Z  Downloading https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip
+2026-12-15T02:44:22.4976821Z         Info validating hash
+2026-12-15T02:44:22.5206059Z         Info extracting WIX
+2026-12-15T02:44:22.9750307Z         Info Target: x64
+2026-12-15T02:44:22.9753026Z  Downloading https://go.microsoft.com/fwlink/p/?LinkId=2124703
+2026-12-15T02:44:23.0535513Z      Running candle for "D:\\a\\Mimi-AI-Life-Archive\\Mimi-AI-Life-Archive\\windows\\src-tauri\\target\\release\\wix\\x64\\main.wxs"
+2026-12-15T02:44:29.8357458Z      Running light to produce D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\bundle\msi\咪咪 AI 人生档案_1.0.0_x64_en-US.msi
+2026-12-15T02:44:32.3928232Z failed to bundle project: `failed to run C:\Users\runneradmin\AppData\Local\tauri\WixTools-3.14.1\light.exe: Windows Installer XML Toolset Linker version 3.14.1.8722
+2026-12-15T02:44:32.3930519Z Copyright (c) .NET Foundation and contributors. All rights reserved.
+2026-12-15T02:44:32.3930905Z 
+2026-12-15T02:44:32.3933788Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(23) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3938764Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(23) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3942053Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(121) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3944826Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(124) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3947609Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(198) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3950344Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(176) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3953043Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(82) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3956617Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(15) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3961085Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(117) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3964020Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(133) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3966775Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(152) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3969466Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(172) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3972111Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(62) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3974780Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(65) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3977600Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(68) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3980617Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(71) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3983286Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(116) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3986071Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(143) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3988778Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(163) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.3991823Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(78) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.`
+2026-12-15T02:44:32.4147576Z        Error failed to bundle project: `failed to run C:\Users\runneradmin\AppData\Local\tauri\WixTools-3.14.1\light.exe: Windows Installer XML Toolset Linker version 3.14.1.8722
+2026-12-15T02:44:32.4152935Z Copyright (c) .NET Foundation and contributors. All rights reserved.
+2026-12-15T02:44:32.4153354Z 
+2026-12-15T02:44:32.4156894Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(23) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4163781Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(23) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4167953Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(121) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4172208Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(124) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4175727Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(198) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4179440Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(176) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4183394Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(82) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4187923Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(15) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4192407Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(117) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4196848Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(133) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4200949Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(152) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4204169Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(172) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4208966Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(62) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4213514Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(65) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4217855Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(68) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4222110Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(71) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4226779Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(116) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4232686Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(143) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4238952Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(163) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.
+2026-12-15T02:44:32.4244290Z D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive\windows\src-tauri\target\release\wix\x64\main.wxs(78) : error LGHT0311 : A string was provided with characters that are not available in the specified database code page '1252'. Either change these characters to ones that exist in the database's code page, or update the database's code page by modifying one of the following attributes: Product/@Codepage, Module/@Codepage, Patch/@Codepage, PatchCreation/@Codepage, or WixLocalization/@Codepage.`
+2026-12-15T02:44:32.4437958Z ##[error]Command "tauri ["build"]" failed with exit code 1
+2026-12-15T02:44:32.5313883Z Post job cleanup.
+2026-12-15T02:44:32.9764029Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-15T02:44:33.2137551Z git version 2.56.1.windows.2
+2026-12-15T02:44:33.2253563Z Temporarily overriding HOME='D:\a\_temp\bfdaf3eb-bae0-4ce3-9df3-087ca7d2cf13' before making global git config changes
+2026-12-15T02:44:33.2254873Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T02:44:33.2263488Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\Mimi-AI-Life-Archive\Mimi-AI-Life-Archive
+2026-12-15T02:44:33.2700802Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T02:44:33.3260590Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-15T02:44:34.3433556Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T02:44:34.3744019Z http.https://github.com/.extraheader
+2026-12-15T02:44:34.3795705Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-15T02:44:34.4267380Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-15T02:44:35.1790266Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T02:44:35.2122018Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-15T02:44:35.8553457Z Cleaning up orphan processes
+2026-12-15T02:44:35.8838837Z Terminate orphan process: pid (4532) (vctip)
+2026-12-15T02:44:35.9785778Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

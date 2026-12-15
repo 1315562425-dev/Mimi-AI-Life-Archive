@@ -1,4 +1,8 @@
-const API_BASE = (import.meta as unknown as { env: Record<string, string> }).env?.VITE_API_BASE || '';
+const envBase = (import.meta as unknown as { env: Record<string, string> }).env?.VITE_API_BASE;
+const isDevVite = typeof window !== 'undefined' && window.location.port === '5173';
+const isSameBackend = typeof window !== 'undefined' && window.location.port === '19527';
+
+export const API_BASE = envBase || (isDevVite || isSameBackend ? '' : 'http://127.0.0.1:19527');
 
 export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -8,9 +12,22 @@ export async function api<T = unknown>(path: string, opts: RequestInit = {}): Pr
     },
     ...opts,
   });
-  const data = await res.json();
+
+  const contentType = res.headers.get('content-type') || '';
+  const text = await res.text();
+  if (!contentType.includes('application/json')) {
+    throw new Error(`本地服务未返回 JSON（可能未启动 http://127.0.0.1:19527 服务）：${text.slice(0, 60)}`);
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`响应解析失败：${text.slice(0, 80)}`);
+  }
+
   if (!res.ok) {
-    throw new Error(data.error || `请求失败 (${res.status})`);
+    throw new Error((data.error as string) || `请求失败 (${res.status})`);
   }
   return data as T;
 }

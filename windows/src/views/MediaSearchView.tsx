@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api/client';
+import { api, API_BASE } from '../api/client';
 import { EmptyState, ErrorBanner } from '../components/Common';
 
 interface MediaItem {
@@ -116,7 +116,7 @@ export function MediaSearchView() {
             {media.map((m) => (
               <div key={m.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
                 {m.media_type === 'photo' && (
-                  <img src={`/api/media/${m.id}/file`} alt={m.file_name} style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 8, marginBottom: 8 }} />
+                  <img src={`${API_BASE}/api/media/${m.id}/file`} alt={m.file_name} style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 8, marginBottom: 8 }} />
                 )}
                 <div style={{ fontWeight: 600, fontSize: 13.5, wordBreak: 'break-all' }}>{m.file_name}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
