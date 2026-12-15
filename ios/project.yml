@@ -16,6 +16,11 @@ targets:
           - Resources/**
     info:
       path: MimiLifeArchive/Resources/Info.plist
+      properties:
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
     entitlements:
       path: MimiLifeArchive/Resources/MimiLifeArchive.entitlements
     settings:

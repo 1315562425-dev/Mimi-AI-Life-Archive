@@ -41,6 +41,8 @@ struct HomeView: View {
                             Text(greeting)
                                 .font(.system(size: 22, weight: .bold, design: .rounded))
                                 .tracking(-0.4)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
                         Spacer()
                         HStack(spacing: 10) {

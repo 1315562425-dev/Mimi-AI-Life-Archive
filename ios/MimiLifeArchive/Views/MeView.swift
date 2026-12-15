@@ -27,21 +27,32 @@ struct MeView: View {
         return max(1, (Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0) + 1)
     }
 
-    private var achievements: [(title: String, desc: String, unlocked: Bool)] {
+    private var achievements: [(title: String, icon: String, unlocked: Bool)] {
         [
-            ("初启档案", "创建第 1 条人生记录", !db.records.isEmpty),
-            ("记忆收藏家", "累计收藏 5 条重要记忆", favoriteRecords.count >= 5),
-            ("光影留痕", "保存第 1 张照片或视频", db.mediaCount >= 1),
-            ("时间守望者", "封存 1 封未来时间胶囊", !db.timeCapsules.isEmpty),
-            ("习惯养成", "完成习惯连续打卡", db.habits.contains { $0.bestStreak >= 3 })
+            ("初启档案", "rosette", !db.records.isEmpty),
+            ("光影留痕", "crown.fill", db.mediaCount >= 1),
+            ("记忆收藏", "medal", favoriteRecords.count >= 5),
+            ("时间守望", "hourglass", !db.timeCapsules.isEmpty),
+            ("习惯达成", "trophy", db.habits.contains { $0.bestStreak >= 3 })
         ]
     }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    // 1. Personal Digital Space Hero (Pure #FFFFFF + Top-Right Radial Glow + Double-Ring Halo + 22pt Metrics with Hairline Dividers)
+                VStack(alignment: .leading, spacing: 18) {
+                    // Header
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("我的")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .tracking(-0.5)
+                        Text("个人数字档案封面")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 8)
+
+                    // 1. White Profile Card + Top-Right Pale Green Glow + Double-Ring Avatar + 22pt Metrics
                     ZStack(alignment: .topTrailing) {
                         RadialGradient(
                             colors: [settings.visualTheme.accentColor.opacity(0.14), .clear],
@@ -101,147 +112,167 @@ struct MeView: View {
                     .overlay(RoundedRectangle(cornerRadius: MimiTheme.cardCorner).stroke(MimiTheme.cardBorder, lineWidth: 1))
                     .shadow(color: MimiTheme.cardShadow, radius: 12, x: 0, y: 6)
 
-                    // 2. Settings Center Entry
-                    NavigationLink {
-                        SettingsCenterView()
-                    } label: {
-                        MimiCard(padding: 16) {
-                            HStack(spacing: 12) {
-                                Image(systemName: "gearshape.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(settings.visualTheme.accentColor)
-                                    .frame(width: 36, height: 36)
-                                    .background(settings.visualTheme.softAccentBackground)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("设置中心")
-                                        .font(.headline)
-                                        .foregroundStyle(.primary)
-                                    Text("个人资料 · 双端同步 · 备份 · AI · 隐私 · 主题 · 存储")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                    // 2. 人生里程碑 (Horizontal Milestone Timeline)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("人生里程碑")
+                            .font(.headline.bold())
+                        if milestones.isEmpty {
+                            ZStack(alignment: .leading) {
+                                Rectangle()
+                                    .fill(MimiTheme.cardBorder)
+                                    .frame(height: 1.5)
+                                HStack {
+                                    milestoneDot(label: "初启档案", active: true)
+                                    Spacer()
+                                    milestoneDot(label: "记录日常", active: !db.records.isEmpty)
+                                    Spacer()
+                                    milestoneDot(label: "更多回忆", active: false)
                                 }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
                             }
-                        }
-                    }
-                    .buttonStyle(MimiPressStyle())
-
-                    // 3. Life Milestones
-                    MimiCard(padding: 18) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            MimiSectionHeader(title: "人生里程碑", systemImage: "flag.fill", actionTitle: "记录") {
-                                selectedTab = 1
-                            }
-                            if milestones.isEmpty {
-                                Text("收藏重要记录或标记为「事件」后将点亮人生里程碑。")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 10) {
-                                        ForEach(milestones.prefix(6)) { m in
-                                            NavigationLink { RecordDetailView(record: m) } label: {
-                                                VStack(alignment: .leading, spacing: 4) {
-                                                    Text(String(m.occurredAt.prefix(10)))
-                                                        .font(.caption2.bold())
-                                                        .foregroundStyle(settings.visualTheme.accentColor)
-                                                    Text(m.title.isEmpty ? "重要时刻" : m.title)
-                                                        .font(.subheadline.bold())
-                                                        .foregroundStyle(.primary)
-                                                        .lineLimit(1)
-                                                    Text(m.content)
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.secondary)
-                                                        .lineLimit(2)
-                                                }
-                                                .padding(12)
-                                                .frame(width: 175, height: 96, alignment: .topLeading)
-                                                .background(settings.visualTheme.softAccentBackground.opacity(0.5))
-                                                .clipShape(RoundedRectangle(cornerRadius: 14))
-                                            }.buttonStyle(MimiPressStyle())
+                            .padding(.vertical, 10)
+                        } else {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(milestones.prefix(6)) { m in
+                                        NavigationLink { RecordDetailView(record: m) } label: {
+                                            VStack(spacing: 6) {
+                                                Text(m.title.isEmpty ? "重要时刻" : m.title)
+                                                    .font(.caption.weight(.semibold))
+                                                    .padding(.horizontal, 10)
+                                                    .padding(.vertical, 5)
+                                                    .background(settings.visualTheme.cardBackground)
+                                                    .clipShape(Capsule())
+                                                    .overlay(Capsule().stroke(MimiTheme.cardBorder, lineWidth: 1))
+                                                Circle()
+                                                    .fill(settings.visualTheme.accentColor)
+                                                    .frame(width: 8, height: 8)
+                                                Text(String(m.occurredAt.prefix(10)))
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
+                                        .foregroundStyle(.primary)
                                     }
                                 }
                             }
                         }
                     }
 
-                    // 4. Merged 2-Column Compact Grid: My Favorites + Recently Added
-                    HStack(alignment: .top, spacing: 12) {
-                        MimiCard(padding: 16) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("我的收藏", systemImage: "star.fill")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(MimiTheme.warmAmber)
-                                Text("\(favoriteRecords.count)")
-                                    .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
-                                if let firstFav = favoriteRecords.first {
-                                    Text(firstFav.title.isEmpty ? firstFav.content : firstFav.title)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                } else {
-                                    Text("暂无收藏")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                    // 3. 收藏与最近添加 (2-Column Compact Cards)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("收藏与最近添加")
+                            .font(.headline.bold())
+                        HStack(spacing: 12) {
+                            NavigationLink { RelationshipGraphView() } label: {
+                                compactCard(
+                                    title: "我的收藏",
+                                    subtitle: "\(favoriteRecords.count) 条记忆",
+                                    icon: "star.fill",
+                                    tint: MimiTheme.warmAmber
+                                )
+                            }.buttonStyle(MimiPressStyle())
 
-                        MimiCard(padding: 16) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Label("最近添加", systemImage: "clock.fill")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(settings.visualTheme.accentColor)
-                                Text("\(db.records.count)")
-                                    .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
-                                if let latest = db.records.first {
-                                    Text(latest.title.isEmpty ? latest.category : latest.title)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                } else {
-                                    Text("暂无记录")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
+                            Button { selectedTab = 1 } label: {
+                                compactCard(
+                                    title: "最近添加",
+                                    subtitle: db.records.first?.title.isEmpty == false ? db.records.first!.title : "\(db.records.count) 条记录",
+                                    icon: "clock.fill",
+                                    tint: settings.visualTheme.accentColor
+                                )
+                            }.buttonStyle(MimiPressStyle())
                         }
                     }
 
-                    // 5. My Achievements (Hexagonal Wireframe Outline when Locked)
-                    VStack(alignment: .leading, spacing: 12) {
-                        MimiSectionHeader(title: "我的成就", systemImage: "medal.fill")
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            ForEach(achievements, id: \.title) { ach in
-                                MimiCard(style: ach.unlocked ? .tinted : .standard, padding: 14) {
-                                    VStack(alignment: .leading, spacing: 8) {
+                    // 4. 我的成就 (Hexagonal Badges: Forest Green + Gold vs Light Gray Wireframe)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("我的成就")
+                            .font(.headline.bold())
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 14) {
+                                ForEach(achievements, id: \.title) { ach in
+                                    VStack(spacing: 4) {
                                         ZStack {
                                             Image(systemName: ach.unlocked ? "hexagon.fill" : "hexagon")
-                                                .font(.title2)
-                                                .foregroundStyle(ach.unlocked ? settings.visualTheme.accentColor : Color.secondary.opacity(0.35))
-                                            Image(systemName: ach.unlocked ? "checkmark" : "lock")
-                                                .font(.caption2.bold())
-                                                .foregroundStyle(ach.unlocked ? .white : .secondary)
+                                                .font(.system(size: 46, weight: .light))
+                                                .foregroundStyle(ach.unlocked ? settings.visualTheme.accentColor : Color.secondary.opacity(0.32))
+                                            if ach.unlocked {
+                                                Image(systemName: "hexagon")
+                                                    .font(.system(size: 46, weight: .regular))
+                                                    .foregroundStyle(MimiTheme.warmAmber)
+                                            }
+                                            Image(systemName: ach.icon)
+                                                .font(.subheadline)
+                                                .foregroundStyle(ach.unlocked ? MimiTheme.warmAmber : Color.secondary.opacity(0.45))
                                         }
-                                        Text(ach.title).font(.subheadline.bold())
-                                        Text(ach.desc).font(.caption2).foregroundStyle(.secondary)
+                                        Text(ach.title)
+                                            .font(.caption2)
+                                            .foregroundStyle(ach.unlocked ? .primary : .secondary)
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // 5. 设置中心 (Clean Entry Row)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("设置中心")
+                            .font(.headline.bold())
+                        NavigationLink {
+                            SettingsCenterView()
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "gearshape")
+                                    .foregroundStyle(.secondary)
+                                Text("个人资料 · 双端同步 · 备份 · AI · 隐私 · 存储")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 8)
                         }
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
                 .padding(.bottom, 28)
             }
             .background(settings.visualTheme.pageBackground)
-            .navigationTitle("我的")
+            .navigationBarHidden(true)
+        }
+    }
+
+    private func milestoneDot(label: String, active: Bool) -> some View {
+        VStack(spacing: 6) {
+            Text(label)
+                .font(.caption2.weight(.medium))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(active ? MimiTheme.warmAmberSoft : settings.visualTheme.cardBackground)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(MimiTheme.cardBorder, lineWidth: 1))
+            Circle()
+                .fill(active ? settings.visualTheme.accentColor : Color.secondary.opacity(0.3))
+                .frame(width: 9, height: 9)
+        }
+    }
+
+    private func compactCard(title: String, subtitle: String, icon: String, tint: Color) -> some View {
+        MimiCard(padding: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(tint)
+                    .frame(width: 38, height: 38)
+                    .background(tint.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.bold()).foregroundStyle(.primary)
+                    Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+            }
         }
     }
 

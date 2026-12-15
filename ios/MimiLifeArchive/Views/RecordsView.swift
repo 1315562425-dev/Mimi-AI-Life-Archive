@@ -10,6 +10,14 @@ enum RecordsDisplayMode: String, CaseIterable, Identifiable {
     case calendar = "日历"
     case map = "地图"
     var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .timeline: return "clock"
+        case .waterfall: return "photo"
+        case .calendar: return "calendar"
+        case .map: return "map"
+        }
+    }
 }
 
 struct RecordsView: View {
@@ -62,19 +70,19 @@ struct RecordsView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
-                VStack(spacing: 10) {
-                    // Merged Header: Large Title "记录" + 36x36 Pure White Circular Favorite Button
+                VStack(spacing: 12) {
+                    // Merged Header: Large Title "我的记录" + 36x36 Pure White Circular Green Star Button
                     HStack(alignment: .center) {
-                        Text("记录")
+                        Text("我的记录")
                             .font(.system(size: 30, weight: .bold, design: .rounded))
                             .tracking(-0.5)
                         Spacer()
                         Button {
                             withAnimation(.spring()) { onlyFavorites.toggle() }
                         } label: {
-                            Image(systemName: onlyFavorites ? "star.fill" : "star")
+                            Image(systemName: onlyFavorites ? "star.fill" : "star.fill")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(onlyFavorites ? MimiTheme.warmAmber : .primary)
+                                .foregroundStyle(onlyFavorites ? MimiTheme.warmAmber : MimiTheme.forestGreen)
                                 .frame(width: 36, height: 36)
                                 .background(MimiTheme.cardBackground)
                                 .clipShape(Circle())
@@ -84,8 +92,25 @@ struct RecordsView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
 
-                    // Lightweight Capsule Switcher (replacing heavy gray segmented bar)
-                    HStack(spacing: 6) {
+                    // Inline Search Bar with Mic Icon
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        TextField("搜索标题、正文、地点、分类...", text: $searchText)
+                            .font(.subheadline)
+                        Image(systemName: "mic")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color(uiColor: .tertiarySystemFill))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.horizontal, 16)
+
+                    // Lightweight 4-Mode Capsule Switcher with Icons
+                    HStack(spacing: 4) {
                         ForEach(RecordsDisplayMode.allCases) { mode in
                             let active = displayMode == mode
                             Button {
@@ -93,18 +118,25 @@ struct RecordsView: View {
                                     displayMode = mode
                                 }
                             } label: {
-                                Text(mode.rawValue)
-                                    .font(.caption.weight(active ? .bold : .medium))
-                                    .foregroundStyle(active ? MimiTheme.accent : .secondary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(active ? MimiTheme.cardBackground : Color.clear)
-                                    .clipShape(Capsule())
-                                    .shadow(color: active ? MimiTheme.cardShadow : .clear, radius: 4, x: 0, y: 2)
+                                HStack(spacing: 4) {
+                                    Image(systemName: mode.icon)
+                                        .font(.caption2.weight(.semibold))
+                                    Text(mode.rawValue)
+                                        .font(.caption.weight(active ? .bold : .medium))
+                                }
+                                .foregroundStyle(active ? MimiTheme.accent : .secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 7)
+                                .background(active ? MimiTheme.cardBackground : Color.clear)
+                                .clipShape(Capsule())
+                                .shadow(color: active ? MimiTheme.cardShadow : .clear, radius: 4, x: 0, y: 2)
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(4)
+                    .background(Color(uiColor: .tertiarySystemFill).opacity(0.6))
+                    .clipShape(Capsule())
                     .padding(.horizontal, 16)
 
                     Group {
@@ -118,7 +150,7 @@ struct RecordsView: View {
                 }
                 .background(MimiTheme.pageBackground)
 
-                // Floating Quick Record Button
+                // Floating Deep Forest Green '+' Button with Warm Gold Ring
                 Button {
                     locMgr.requestCurrentLocation()
                     showComposer = true
@@ -126,16 +158,16 @@ struct RecordsView: View {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
-                        .background(MimiTheme.accent)
+                        .frame(width: 54, height: 54)
+                        .background(MimiTheme.forestGreen)
                         .clipShape(Circle())
-                        .shadow(color: MimiTheme.accent.opacity(0.35), radius: 12, x: 0, y: 6)
+                        .overlay(Circle().stroke(MimiTheme.warmAmber.opacity(0.7), lineWidth: 1.5))
+                        .shadow(color: MimiTheme.forestGreen.opacity(0.32), radius: 12, x: 0, y: 6)
                 }
                 .buttonStyle(MimiPressStyle())
                 .padding(.trailing, 20)
                 .padding(.bottom, 18)
             }
-            .searchable(text: $searchText, prompt: "搜索标题、正文、地点、分类...")
             .navigationBarHidden(true)
             .sheet(isPresented: $showComposer) {
                 composerSheet
@@ -330,17 +362,19 @@ struct RecordsView: View {
     }
 
     private func waterfallMediaCard(asset: MediaAsset, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        ZStack(alignment: .bottomLeading) {
             MediaThumbView(asset: asset, width: .infinity, height: height)
             Text(String(asset.createdAt.prefix(10)))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.bottom, 6)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Color.black.opacity(0.55))
+                .clipShape(Capsule())
+                .padding(8)
         }
-        .background(MimiTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 3)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: MimiTheme.cardShadow, radius: 10, x: 0, y: 4)
         .onTapGesture {
             fullscreenAsset = asset
         }

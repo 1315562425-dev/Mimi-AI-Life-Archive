@@ -12,175 +12,244 @@ struct DataCentersView: View {
         Set(db.records.map(\.locationName).filter { !$0.isEmpty }).count
     }
 
+    private var archiveDays: Int {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        guard let start = f.date(from: settings.archiveCreatedDate) else { return 1 }
+        return max(1, (Calendar.current.dateComponents([.day], from: start, to: Date()).day ?? 0) + 1)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 20) {
-                    // 1. 人生时间展厅 (Hero Banner)
+                VStack(alignment: .leading, spacing: 16) {
+                    // Header: 数据展馆 + 你的个人数字博物馆 + Search & Filter Icons
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("数据展馆")
+                                .font(.system(size: 28, weight: .bold, design: .rounded))
+                                .tracking(-0.5)
+                            Text("你的个人数字博物馆")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        HStack(spacing: 12) {
+                            NavigationLink { LifeTimeMachineView() } label: {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                            }
+                            NavigationLink { SettingsCenterView() } label: {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                            }
+                        }
+                    }
+                    .padding(.top, 8)
+
+                    // 1. 人生时间展厅 (Deep Forest Green Gradient + Golden Clock Graphic)
                     NavigationLink { LifeTimeMachineView() } label: {
-                        pavilionHero(
-                            badge: "TIME PAVILION",
-                            title: "人生时间展厅",
-                            subtitle: "时光机 · 往年今日 · 未来时间胶囊 (\(db.timeCapsules.count))",
-                            icon: "clock.arrow.2.circlepath",
-                            colors: [Color(red: 0.12, green: 0.25, blue: 0.36), settings.visualTheme.accentColor]
-                        )
+                        ZStack(alignment: .leading) {
+                            LinearGradient(
+                                colors: [Color(red: 22/255, green: 59/255, blue: 45/255), Color(red: 44/255, green: 94/255, blue: 74/255)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            .frame(height: 145)
+
+                            HStack {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("人生时间展厅")
+                                        .font(.title3.bold())
+                                        .foregroundStyle(.white)
+                                    Text("时光机 · 往年今日 · 未来时间胶囊 (\(db.timeCapsules.count))")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.82))
+                                    Spacer()
+                                    Text("记录 \(db.records.count) 份 · 已陪伴 \(archiveDays) 天")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.white.opacity(0.75))
+                                }
+                                Spacer()
+                                ZStack {
+                                    Circle()
+                                        .stroke(MimiTheme.warmAmber.opacity(0.35), lineWidth: 1.5)
+                                        .frame(width: 96, height: 96)
+                                    Circle()
+                                        .stroke(MimiTheme.warmAmber.opacity(0.65), style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
+                                        .frame(width: 78, height: 78)
+                                    Image(systemName: "clock")
+                                        .font(.system(size: 34, weight: .ultraLight))
+                                        .foregroundStyle(MimiTheme.warmAmber)
+                                }
+                            }
+                            .padding(20)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: MimiTheme.cardCorner, style: .continuous))
+                        .shadow(color: MimiTheme.cardShadow, radius: 12, x: 0, y: 6)
                     }.buttonStyle(MimiPressStyle())
 
-                    // 2. 照片视频展厅 (Pure White Card + Dashed "+ 添加影像" Placeholder when few photos)
+                    // 2. 照片视频展馆 (Pure White #FFFFFF + Polaroid Photo Stack + Dashed "+ 添加媒体")
                     NavigationLink { LifeMuseumView() } label: {
-                        MimiCard {
+                        MimiCard(padding: 18) {
                             VStack(alignment: .leading, spacing: 12) {
-                                MimiSectionHeader(title: "照片视频展厅", subtitle: "个人数字展厅 · 年度照片电影 · 共 \(db.mediaCount) 份媒体", systemImage: "photo.artframe")
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 10) {
-                                        ForEach(db.mediaAssets.prefix(5)) { asset in
-                                            MediaThumbView(asset: asset, width: 96, height: 96)
+                                HStack(spacing: 6) {
+                                    Image(systemName: "camera.fill").foregroundStyle(settings.visualTheme.accentColor)
+                                    Text("照片视频展馆").font(.headline)
+                                }
+                                Text("个人数字展厅 · 年度照片电影 · 共 \(db.mediaCount) 份媒体")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
+                                HStack(spacing: 12) {
+                                    if let firstPhoto = db.mediaAssets.first {
+                                        MediaThumbView(asset: firstPhoto, width: 136, height: 102)
+                                            .padding(4)
+                                            .background(Color.white)
+                                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                                            .shadow(color: Color.black.opacity(0.08), radius: 6, x: 0, y: 3)
+                                            .rotationEffect(.degrees(-2))
+                                    } else {
+                                        VStack(spacing: 6) {
+                                            Image(systemName: "photo.on.rectangle.angled")
+                                                .font(.title3)
+                                                .foregroundStyle(.secondary)
+                                            Text("暂无照片")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
                                         }
-                                        if db.mediaAssets.count < 3 {
-                                            VStack(spacing: 6) {
-                                                Image(systemName: "plus")
-                                                    .font(.title3)
-                                                    .foregroundStyle(settings.visualTheme.accentColor)
-                                                Text("添加影像")
-                                                    .font(.caption2.weight(.medium))
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                            .frame(width: 96, height: 96)
-                                            .background(settings.visualTheme.softAccentBackground.opacity(0.3))
-                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                    .stroke(settings.visualTheme.accentColor.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                                            )
-                                        }
+                                        .frame(width: 136, height: 102)
+                                        .background(Color(uiColor: .tertiarySystemFill))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
                                     }
+
+                                    VStack(spacing: 6) {
+                                        Image(systemName: "plus")
+                                            .font(.title3)
+                                            .foregroundStyle(settings.visualTheme.accentColor)
+                                        Text("添加媒体")
+                                            .font(.caption2.weight(.medium))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 102)
+                                    .background(Color(uiColor: .tertiarySystemFill).opacity(0.45))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .stroke(settings.visualTheme.accentColor.opacity(0.28), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                                    )
                                 }
                             }
                         }
                     }.buttonStyle(MimiPressStyle())
 
-                    // 3. 健康生活展厅 (Chart Pavilion)
+                    // 3. 健康生活展厅 (Pure White #FFFFFF + Red Heart + ECG Waveform)
                     NavigationLink { HealthCenterView() } label: {
-                        MimiCard {
-                            VStack(alignment: .leading, spacing: 12) {
-                                MimiSectionHeader(title: "健康生活展厅", subtitle: "体征趋势 · HealthKit 档案", systemImage: "heart.fill")
-                                if db.healthMetrics.isEmpty {
-                                    Text("暂无健康数据，点击录入或连接 Apple 健康。").font(.caption).foregroundStyle(.secondary)
-                                } else {
-                                    HealthMiniBarChart(metrics: Array(db.healthMetrics.prefix(8).reversed()))
+                        MimiCard(padding: 18) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "heart.fill").foregroundStyle(.red)
+                                        Text("健康生活展厅").font(.headline).foregroundStyle(.primary)
+                                    }
+                                    Text("体征趋势 · HealthKit 档案").font(.caption).foregroundStyle(.secondary)
+                                    Text(db.healthMetrics.isEmpty ? "暂无健康数据" : "已记录 \(db.healthMetrics.count) 条指标")
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
                                 }
+                                Spacer()
+                                ECGWaveformView()
+                                    .stroke(Color.red.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                                    .frame(width: 96, height: 36)
                             }
                         }
                     }.buttonStyle(MimiPressStyle())
 
-                    // 4. 旅行地图 & 5. 财务资产 (Unified Pure White #FFFFFF Bento Cards)
+                    // 4. 旅行展馆 & 5. 财务资产展厅 (Pure White #FFFFFF Bento Split)
                     HStack(spacing: 12) {
                         NavigationLink { MemoryMapView() } label: {
                             MimiCard(padding: 16) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "map.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(MimiTheme.cobalt)
-                                        .padding(8)
-                                        .background(MimiTheme.cobalt.opacity(0.12))
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    Text("旅行地图展厅").font(.headline).foregroundStyle(.primary)
-                                    Text("\(db.trips.count) 次旅行 · \(uniquePlaces) 地点").font(.caption).foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "map.fill").foregroundStyle(settings.visualTheme.accentColor)
+                                        Text("旅行展馆").font(.subheadline.bold()).foregroundStyle(.primary)
+                                    }
+                                    Text("\(db.trips.count) 次旅行 · \(uniquePlaces) 地点")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }.buttonStyle(MimiPressStyle())
 
                         NavigationLink { FinanceCenterView() } label: {
                             MimiCard(padding: 16) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "yensign.circle.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(MimiTheme.warmAmber)
-                                        .padding(8)
-                                        .background(MimiTheme.warmAmber.opacity(0.12))
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    Text("财务资产展厅").font(.headline).foregroundStyle(.primary)
-                                    Text("¥\(String(format: "%.0f", totalBalance))").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.primary)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "yensign.circle.fill").foregroundStyle(MimiTheme.warmAmber)
+                                        Text("财务资产展厅").font(.subheadline.bold()).foregroundStyle(.primary)
+                                    }
+                                    Text("¥\(String(format: "%.0f", totalBalance))")
+                                        .font(.subheadline.bold().monospacedDigit())
+                                        .foregroundStyle(.primary)
                                 }
                             }
                         }.buttonStyle(MimiPressStyle())
                     }
 
-                    // 6. 家庭记忆 & 7. 人物关系 & 8. 人生目标展厅
-                    VStack(alignment: .leading, spacing: 12) {
-                        MimiSectionHeader(title: "更多主题展厅", systemImage: "square.grid.2x2.fill")
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            NavigationLink { PeopleCenterView() } label: {
-                                MimiStatTile(title: "家庭记忆展厅", value: "\(db.people.filter(\.isFamily).count) 家人", systemImage: "house.and.flag.fill", tint: .pink)
-                            }.buttonStyle(MimiPressStyle())
-                            NavigationLink { RelationshipGraphView() } label: {
-                                MimiStatTile(title: "人物关系展厅", value: "\(db.people.count) 人物", systemImage: "person.2.fill", tint: .purple)
-                            }.buttonStyle(MimiPressStyle())
-                            NavigationLink { GoalsView() } label: {
-                                MimiStatTile(title: "人生目标展厅", value: "\(db.goals.count) 目标", systemImage: "target", tint: settings.visualTheme.accentColor)
-                            }.buttonStyle(MimiPressStyle())
-                            NavigationLink { AnnualAwardsView() } label: {
-                                MimiStatTile(title: "年度颁奖展厅", value: "年度故事", systemImage: "trophy.fill", tint: .orange)
-                            }.buttonStyle(MimiPressStyle())
-                        }
-                    }
-
-                    // Quick links to remaining specialized centers
-                    MimiCard(padding: 0) {
-                        VStack(spacing: 0) {
-                            compactRow(title: "时光对比 (1/3/5年)", icon: "rectangle.split.2x1") { TimeComparisonView() }
-                            Divider().padding(.leading, 48)
-                            compactRow(title: "人生纪念日 (\(db.anniversaries.count))", icon: "gift") { AnniversariesView() }
-                            Divider().padding(.leading, 48)
-                            compactRow(title: "物品与资产 (\(db.assets.count))", icon: "shippingbox") { AssetsCenterView() }
-                            Divider().padding(.leading, 48)
-                            compactRow(title: "文件档案 (\(db.documents.count))", icon: "doc.text.magnifyingglass") { DocumentsCenterView() }
-                            Divider().padding(.leading, 48)
-                            compactRow(title: "习惯打卡 (\(db.habits.count)) & 任务 (\(db.tasks.count))", icon: "flame") { HabitsView() }
+                    // 6. 更多主题展厅 (Clean White Card with Tag Pills)
+                    MimiCard(padding: 16) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("更多主题展厅").font(.headline)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    NavigationLink { GoalsView() } label: { pavilionTag("目标 (\(db.goals.count))", icon: "target") }
+                                    NavigationLink { HabitsView() } label: { pavilionTag("习惯 (\(db.habits.count))", icon: "flame") }
+                                    NavigationLink { PeopleCenterView() } label: { pavilionTag("人物 (\(db.people.count))", icon: "person.2") }
+                                    NavigationLink { AnniversariesView() } label: { pavilionTag("纪念日 (\(db.anniversaries.count))", icon: "gift") }
+                                    NavigationLink { AssetsCenterView() } label: { pavilionTag("资产 (\(db.assets.count))", icon: "shippingbox") }
+                                    NavigationLink { DocumentsCenterView() } label: { pavilionTag("文件 (\(db.documents.count))", icon: "doc.text") }
+                                }
+                            }
                         }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 28)
             }
             .background(settings.visualTheme.pageBackground)
-            .navigationTitle("数据展馆")
+            .navigationBarHidden(true)
         }
     }
 
-    private func pavilionHero(badge: String, title: String, subtitle: String, icon: String, colors: [Color]) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                .frame(height: 165)
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: icon)
-                        .font(.system(size: 72, weight: .ultraLight))
-                        .foregroundStyle(.white.opacity(0.15))
-                        .padding(18)
-                }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(badge).font(.caption2.bold()).tracking(1.4).foregroundStyle(.white.opacity(0.75))
-                Text(title).font(.title2.bold()).foregroundStyle(.white)
-                Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.85))
-            }
-            .padding(20)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: MimiTheme.heroCorner, style: .continuous))
-        .shadow(color: Color.black.opacity(0.10), radius: 12, x: 0, y: 5)
+    private func pavilionTag(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color(uiColor: .tertiarySystemFill))
+            .foregroundStyle(.primary)
+            .clipShape(Capsule())
     }
+}
 
-    private func compactRow<Dest: View>(title: String, icon: String, @ViewBuilder dest: () -> Dest) -> some View {
-        NavigationLink(destination: dest) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).foregroundStyle(settings.visualTheme.accentColor).frame(width: 24)
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-            }
-            .padding(14)
-        }
+struct ECGWaveformView: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let midY = rect.midY
+        p.move(to: CGPoint(x: 0, y: midY))
+        p.addLine(to: CGPoint(x: rect.width * 0.25, y: midY))
+        p.addLine(to: CGPoint(x: rect.width * 0.35, y: midY - 12))
+        p.addLine(to: CGPoint(x: rect.width * 0.45, y: midY + 14))
+        p.addLine(to: CGPoint(x: rect.width * 0.55, y: midY - 16))
+        p.addLine(to: CGPoint(x: rect.width * 0.65, y: midY + 8))
+        p.addLine(to: CGPoint(x: rect.width * 0.75, y: midY))
+        p.addLine(to: CGPoint(x: rect.width, y: midY))
+        return p
     }
 }
 

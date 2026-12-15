@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "ios/MimiLifeArchive/**"
+      - "ios/project.yml"
       - ".github/workflows/ios-screenshot.yml"
 
 jobs:
@@ -33,7 +34,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Boot Simulator, Launch App, and Capture Real Screenshot
+      - name: Boot Simulator, Launch All 5 Tabs, and Capture Screenshots
         working-directory: ios
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 15 Pro Max|iPhone 16 Pro Max|iPhone 15" | head -n 1 | grep -oE "[A-F0-9-]{36}")
@@ -42,15 +43,18 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           APP_PATH=$(find build-sim -name "MimiLifeArchive.app" | head -n 1)
           xcrun simctl install "$UDID" "$APP_PATH"
-          xcrun simctl launch "$UDID" com.mimi.lifearchive
-          sleep 4
           mkdir -p screenshots
-          xcrun simctl io "$UDID" screenshot screenshots/home_screen.png
-          ls -lh screenshots/home_screen.png
+          for tab in 0 1 2 3 4; do
+            xcrun simctl terminate "$UDID" com.mimi.lifearchive || true
+            xcrun simctl launch "$UDID" com.mimi.lifearchive --screenshot-tab $tab
+            sleep 3
+            xcrun simctl io "$UDID" screenshot "screenshots/tab_${tab}.png"
+          done
+          ls -lh screenshots/
 
-      - name: Upload Real Simulator Screenshot
+      - name: Upload All 5 Simulator Screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: Mimi-iOS-Home-Screenshot
-          path: ios/screenshots/home_screen.png
+          name: Mimi-iOS-5Tab-Screenshots
+          path: ios/screenshots/*.png
           if-no-files-found: error

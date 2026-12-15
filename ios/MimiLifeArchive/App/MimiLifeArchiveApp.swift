@@ -37,7 +37,15 @@ struct MimiLifeArchiveApp: App {
 
 struct MainTabView: View {
     @EnvironmentObject var settings: SettingsStore
-    @State private var selectedTab: Int = SettingsStore.shared.defaultTab
+    @State private var selectedTab: Int = MainTabView.initialTab()
+
+    static func initialTab() -> Int {
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "--screenshot-tab"), idx + 1 < args.count, let t = Int(args[idx + 1]) {
+            return t
+        }
+        return SettingsStore.shared.defaultTab
+    }
 
     var body: some View {
         VStack(spacing: 0) {
