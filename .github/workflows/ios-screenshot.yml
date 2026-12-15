@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   screenshot:
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     outputs:
       code_failed: ${{ steps.mark_code_failure.outputs.code_failed }}
 
