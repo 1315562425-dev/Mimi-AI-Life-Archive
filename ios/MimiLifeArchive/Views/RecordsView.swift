@@ -6,6 +6,7 @@ import MapKit
 
 enum RecordsDisplayMode: String, CaseIterable, Identifiable {
     case timeline = "时间线"
+    case waterfall = "瀑布流"
     case calendar = "日历"
     case map = "地图"
     var id: String { rawValue }
@@ -38,7 +39,7 @@ struct RecordsView: View {
 
     @State private var mapRegion = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 30.2741, longitude: 120.1551),
-        span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)
+        span: MKCoordinateSpan(latitudeDelta: 0.5, longitude: 0.5)
     )
 
     var filtered: [LifeRecord] {
@@ -59,44 +60,54 @@ struct RecordsView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("浏览方式", selection: $displayMode) {
-                    ForEach(RecordsDisplayMode.allCases) { m in
-                        Text(m.rawValue).tag(m)
+            ZStack(alignment: .bottomTrailing) {
+                VStack(spacing: 0) {
+                    Picker("浏览方式", selection: $displayMode) {
+                        ForEach(RecordsDisplayMode.allCases) { m in
+                            Text(m.rawValue).tag(m)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+
+                    Group {
+                        switch displayMode {
+                        case .timeline: editorialTimeline
+                        case .waterfall: waterfallView
+                        case .calendar: calendarView
+                        case .map: mapView
+                        }
                     }
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .background(MimiTheme.pageBackground)
 
-                if displayMode == .timeline {
-                    timelineList
-                } else if displayMode == .calendar {
-                    calendarView
-                } else {
-                    mapView
+                // Floating Quick Record Button
+                Button {
+                    locMgr.requestCurrentLocation()
+                    showComposer = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 56, height: 56)
+                        .background(MimiTheme.accent)
+                        .clipShape(Circle())
+                        .shadow(color: MimiTheme.accent.opacity(0.35), radius: 12, x: 0, y: 6)
                 }
+                .buttonStyle(MimiPressStyle())
+                .padding(.trailing, 20)
+                .padding(.bottom, 18)
             }
-            .background(MimiTheme.pageBackground)
             .searchable(text: $searchText, prompt: "搜索标题、正文、地点、分类...")
-            .navigationTitle("记录中心")
+            .navigationTitle("记录")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        withAnimation { onlyFavorites.toggle() }
+                        withAnimation(.spring()) { onlyFavorites.toggle() }
                     } label: {
                         Image(systemName: onlyFavorites ? "star.fill" : "star")
                             .foregroundStyle(onlyFavorites ? MimiTheme.warmAmber : .primary)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        locMgr.requestCurrentLocation()
-                        showComposer = true
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(MimiTheme.accent)
                     }
                 }
             }
@@ -106,82 +117,155 @@ struct RecordsView: View {
         }
     }
 
-    private var timelineList: some View {
-        List {
+    private var editorialTimeline: some View {
+        ScrollView(showsIndicators: false) {
             if filtered.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "tray")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
-                    Text("暂无符合条件的记录")
-                        .foregroundStyle(.secondary)
+                MimiEmptyState(systemImage: "square.and.pencil", title: "暂无人生记录", subtitle: "轻触右下角「+」，留下此刻的想法、照片或语音。", actionTitle: "写一条") {
+                    showComposer = true
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 40)
-                .listRowBackground(Color.clear)
+                .padding(.top, 40)
             } else {
-                ForEach(filtered) { rec in
-                    NavigationLink {
-                        RecordDetailView(record: rec)
-                    } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
-                                .font(.body)
-                                .foregroundStyle(MimiTheme.accent)
-                                .frame(width: 32, height: 32)
-                                .background(MimiTheme.accentSoft)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                LazyVStack(spacing: 14) {
+                    ForEach(filtered) { rec in
+                        NavigationLink {
+                            RecordDetailView(record: rec)
+                        } label: {
+                            HStack(alignment: .top, spacing: 14) {
+                                // Timeline spine & node
+                                VStack(spacing: 4) {
+                                    Circle()
+                                        .fill(MimiTheme.accent)
+                                        .frame(width: 10, height: 10)
+                                        .padding(.top, 6)
+                                    Rectangle()
+                                        .fill(MimiTheme.accent.opacity(0.2))
+                                        .frame(width: 2)
+                                }
 
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(rec.title.isEmpty ? "无标题" : rec.title)
-                                        .font(.headline)
-                                    if rec.isFavorite {
-                                        Image(systemName: "star.fill")
-                                            .font(.caption)
-                                            .foregroundStyle(MimiTheme.warmAmber)
+                                MimiCard(padding: 16) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        HStack {
+                                            Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(MimiTheme.accent)
+                                            Spacer()
+                                            if rec.isFavorite {
+                                                Image(systemName: "star.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(MimiTheme.warmAmber)
+                                            }
+                                            Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                                                .font(.caption2)
+                                                .foregroundStyle(.tertiary)
+                                        }
+
+                                        if !rec.title.isEmpty {
+                                            Text(rec.title)
+                                                .font(.headline)
+                                                .foregroundStyle(.primary)
+                                        }
+                                        Text(rec.content)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(3)
+                                            .multilineTextAlignment(.leading)
+
+                                        HStack(spacing: 8) {
+                                            Text(rec.category)
+                                                .font(.caption2.weight(.medium))
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 3)
+                                                .background(MimiTheme.accentSoft)
+                                                .foregroundStyle(MimiTheme.accent)
+                                                .clipShape(Capsule())
+                                            if !rec.locationName.isEmpty {
+                                                Label(rec.locationName, systemImage: "mappin")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
                                     }
-                                    Spacer()
-                                    Text(rec.category)
-                                        .font(.caption)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Color(uiColor: .tertiarySystemFill))
-                                        .clipShape(Capsule())
                                 }
-                                Text(rec.content)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                                HStack(spacing: 8) {
-                                    Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
-                                    if !rec.locationName.isEmpty {
-                                        Label(rec.locationName, systemImage: "mappin")
-                                    }
-                                }
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
                             }
                         }
-                        .padding(.vertical, 4)
+                        .buttonStyle(MimiPressStyle())
                     }
-                    .swipeActions {
-                        Button(role: .destructive) {
-                            db.softDeleteRecord(id: rec.id)
-                        } label: {
-                            Label("删除", systemImage: "trash")
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 90)
+            }
+        }
+    }
+
+    private var waterfallView: some View {
+        let leftPhotos = db.mediaAssets.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
+        let rightPhotos = db.mediaAssets.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
+
+        return ScrollView(showsIndicators: false) {
+            if db.mediaAssets.isEmpty && filtered.isEmpty {
+                MimiEmptyState(systemImage: "photo.on.rectangle.angled", title: "瀑布流画廊暂无内容", subtitle: "拍摄或导入照片后，将以自然比例瀑布流呈现。")
+                    .padding(.top, 40)
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    LazyVStack(spacing: 12) {
+                        ForEach(Array(leftPhotos.enumerated()), id: \.element.id) { idx, asset in
+                            waterfallMediaCard(asset: asset, height: idx % 2 == 0 ? 190 : 145)
                         }
-                        Button {
-                            db.toggleFavorite(id: rec.id, current: rec.isFavorite)
-                        } label: {
-                            Label(rec.isFavorite ? "取消收藏" : "收藏", systemImage: "star")
+                        ForEach(filtered.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)) { rec in
+                            waterfallTextCard(rec: rec)
                         }
-                        .tint(.orange)
                     }
+                    LazyVStack(spacing: 12) {
+                        ForEach(Array(rightPhotos.enumerated()), id: \.element.id) { idx, asset in
+                            waterfallMediaCard(asset: asset, height: idx % 2 == 0 ? 150 : 210)
+                        }
+                        ForEach(filtered.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)) { rec in
+                            waterfallTextCard(rec: rec)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 90)
+            }
+        }
+    }
+
+    private func waterfallMediaCard(asset: MediaAsset, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            MediaThumbView(asset: asset, width: .infinity, height: height)
+            Text(String(asset.createdAt.prefix(10)))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 6)
+        }
+        .background(MimiTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 3)
+    }
+
+    private func waterfallTextCard(rec: LifeRecord) -> some View {
+        NavigationLink {
+            RecordDetailView(record: rec)
+        } label: {
+            MimiCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(rec.title.isEmpty ? rec.category : rec.title)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.primary)
+                    Text(rec.content)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(4)
+                    Text(String(rec.occurredAt.prefix(10)))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .buttonStyle(MimiPressStyle())
     }
 
     private var calendarView: some View {
@@ -192,65 +276,68 @@ struct RecordsView: View {
         let recordDays = Set(db.records.filter { $0.occurredAt.hasPrefix(ymPrefix) }.compactMap { Int($0.occurredAt.dropFirst(8).prefix(2)) })
 
         return VStack(spacing: 12) {
-            HStack {
-                Text("本月 (\(ymPrefix))")
-                    .font(.headline)
-                Spacer()
-                if !selectedDatePrefix.isEmpty {
-                    Button("查看全部") { selectedDatePrefix = "" }
-                        .font(.subheadline)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
-                ForEach(1...daysInMonth, id: \.self) { day in
-                    let dayStr = String(format: "%@-%02d", ymPrefix, day)
-                    let hasRec = recordDays.contains(day)
-                    let isSel = selectedDatePrefix == dayStr
-                    Button {
-                        selectedDatePrefix = isSel ? "" : dayStr
-                    } label: {
-                        VStack(spacing: 3) {
-                            Text("\(day)")
-                                .font(.subheadline.weight(isSel ? .bold : .regular))
-                            Circle()
-                                .fill(hasRec ? MimiTheme.accent : Color.clear)
-                                .frame(width: 5, height: 5)
+            MimiCard(padding: 14) {
+                VStack(spacing: 12) {
+                    HStack {
+                        Text("本月记录日历 · \(ymPrefix)")
+                            .font(.headline)
+                        Spacer()
+                        if !selectedDatePrefix.isEmpty {
+                            Button("查看全部") { selectedDatePrefix = "" }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(MimiTheme.accent)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 38)
-                        .background(isSel ? MimiTheme.accentSoft : MimiTheme.cardBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
-                    .foregroundStyle(.primary)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
+                        ForEach(1...daysInMonth, id: \.self) { day in
+                            let dayStr = String(format: "%@-%02d", ymPrefix, day)
+                            let hasRec = recordDays.contains(day)
+                            let isSel = selectedDatePrefix == dayStr
+                            Button {
+                                withAnimation(.spring()) { selectedDatePrefix = isSel ? "" : dayStr }
+                            } label: {
+                                VStack(spacing: 3) {
+                                    Text("\(day)")
+                                        .font(.subheadline.weight(isSel ? .bold : .regular))
+                                    Circle()
+                                        .fill(hasRec ? MimiTheme.accent : Color.clear)
+                                        .frame(width: 5, height: 5)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                                .background(isSel ? MimiTheme.accentSoft : Color.clear)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .foregroundStyle(.primary)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 16)
+            .padding(.top, 6)
 
-            timelineList
+            editorialTimeline
         }
     }
 
     private var mapView: some View {
-        VStack {
+        VStack(spacing: 12) {
             Map(coordinateRegion: $mapRegion, annotationItems: mapRecords) { rec in
                 MapMarker(
                     coordinate: CLLocationCoordinate2D(latitude: rec.latitude ?? 0, longitude: rec.longitude ?? 0),
                     tint: MimiTheme.accent
                 )
             }
-            .frame(height: 300)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(height: 280)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(.horizontal, 16)
+            .padding(.top, 6)
 
             if mapRecords.isEmpty {
-                Text("带有定位坐标的记录将显示在人生地图上。")
-                    .font(.subheadline)
+                Text("带有定位坐标的记录将自动出现在人生地图上。")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    .padding()
             }
-            timelineList
+            editorialTimeline
         }
     }
 
@@ -270,9 +357,7 @@ struct RecordsView: View {
                         TextField("地点", text: $location)
                         Button("定位") {
                             locMgr.requestCurrentLocation()
-                            if !locMgr.currentLocationName.isEmpty {
-                                location = locMgr.currentLocationName
-                            }
+                            if !locMgr.currentLocationName.isEmpty { location = locMgr.currentLocationName }
                         }
                     }
                     TextField("分类", text: $category)
@@ -310,30 +395,19 @@ struct RecordsView: View {
 
                 Section("隐私保护") {
                     Toggle("设为私密加密记录", isOn: $isPrivate)
-                    if isPrivate {
-                        SecureField("设置解锁密码", text: $passphrase)
-                    }
+                    if isPrivate { SecureField("设置解锁密码", text: $passphrase) }
                 }
             }
             .navigationTitle("新增生活记录")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { showComposer = false }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { showComposer = false } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
                         let finalLoc = location.isEmpty ? locMgr.currentLocationName : location
                         db.addRecord(
-                            type: selectedType,
-                            title: title,
-                            content: content,
-                            location: finalLoc,
-                            latitude: locMgr.latitude,
-                            longitude: locMgr.longitude,
-                            category: category,
-                            mood: mood,
-                            isPrivate: isPrivate,
-                            passphrase: passphrase
+                            type: selectedType, title: title, content: content, location: finalLoc,
+                            latitude: locMgr.latitude, longitude: locMgr.longitude,
+                            category: category, mood: mood, isPrivate: isPrivate, passphrase: passphrase
                         )
                         title = ""; content = ""; location = ""; mood = ""; passphrase = ""; mediaNotice = ""
                         showComposer = false
@@ -409,96 +483,143 @@ struct RecordDetailView: View {
     @State private var organizing = false
 
     var body: some View {
-        Form {
-            if isEditing {
-                TextField("标题", text: $editTitle)
-                TextEditor(text: $editContent).frame(minHeight: 140)
-                TextField("地点", text: $editLocation)
-                TextField("分类", text: $editCategory)
-                TextField("心情", text: $editMood)
-                Button("保存新版本") {
-                    db.updateRecord(id: record.id, title: editTitle, content: editContent, location: editLocation, category: editCategory, mood: editMood)
-                    isEditing = false
-                    dismiss()
-                }
-            } else {
-                Section("记录详情 · v\(record.version)") {
-                    Text(record.title.isEmpty ? "无标题" : record.title).font(.headline)
-                    Text(unlockedContent ?? record.content)
-                    Text("时间：\(record.occurredAt)").font(.caption).foregroundStyle(.secondary)
-                    if !record.locationName.isEmpty {
-                        Label(record.locationName, systemImage: "mappin.and.ellipse").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("分类：\(record.category)  心情：\(record.mood)").font(.caption).foregroundStyle(.secondary)
-                }
-
-                if record.isPrivate && unlockedContent == nil, let payload = record.encryptedPayload {
-                    Section("私密记录解锁") {
-                        SecureField("输入解锁密码", text: $unlockPass)
-                        Button("解密查看") {
-                            if let plain = try? SecurityManager.decrypt(payload: payload, password: unlockPass) {
-                                unlockedContent = plain
-                                unlockError = ""
-                            } else {
-                                unlockError = "密码错误"
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if isEditing {
+                    MimiCard {
+                        VStack(spacing: 12) {
+                            MimiInput(placeholder: "标题", text: $editTitle)
+                            TextEditor(text: $editContent)
+                                .frame(minHeight: 160)
+                                .padding(8)
+                                .background(MimiTheme.elevatedSurface)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                            MimiInput(placeholder: "地点", text: $editLocation)
+                            MimiInput(placeholder: "分类", text: $editCategory)
+                            MimiInput(placeholder: "心情", text: $editMood)
+                            MimiButton(title: "保存新版本", systemImage: "checkmark.circle.fill") {
+                                db.updateRecord(id: record.id, title: editTitle, content: editContent, location: editLocation, category: editCategory, mood: editMood)
+                                isEditing = false
+                                dismiss()
                             }
                         }
-                        if !unlockError.isEmpty {
-                            Text(unlockError).foregroundStyle(.red).font(.caption)
-                        }
                     }
-                }
-
-                if !record.isPrivate {
-                    Section("AI 自动整理（独立保存，不覆盖原文）") {
-                        Button(organizing ? "正在分析..." : "生成标题、摘要与分类建议") {
-                            Task {
-                                organizing = true
-                                await AIService.shared.organizeRecord(record, db: db)
-                                annotations = db.annotationsForRecord(id: record.id)
-                                organizing = false
-                            }
-                        }
-                        .disabled(organizing)
-
-                        ForEach(annotations) { ann in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("建议标题：\(ann.generatedTitle)").font(.subheadline.bold())
-                                Text("摘要：\(ann.summary)").font(.caption)
-                                Text("建议分类：\(ann.suggestedCategory) · 模型：\(ann.modelName)").font(.caption2).foregroundStyle(.secondary)
-                                Button("确认应用到档案") {
-                                    db.updateRecord(id: record.id, title: ann.generatedTitle, content: record.content, location: record.locationName, category: ann.suggestedCategory, mood: record.mood)
-                                    dismiss()
-                                }
+                } else {
+                    // Immersive Editorial Header
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(record.category)
                                 .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(MimiTheme.accentSoft)
+                                .foregroundStyle(MimiTheme.accent)
+                                .clipShape(Capsule())
+                            Text("v\(record.version)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button {
+                                db.toggleFavorite(id: record.id, current: record.isFavorite)
+                            } label: {
+                                Image(systemName: record.isFavorite ? "star.fill" : "star")
+                                    .foregroundStyle(record.isFavorite ? MimiTheme.warmAmber : .secondary)
                             }
-                            .padding(.vertical, 4)
                         }
-                    }
-                }
 
-                Section("操作") {
-                    Button(record.isFavorite ? "取消收藏" : "加入收藏") {
-                        db.toggleFavorite(id: record.id, current: record.isFavorite)
+                        Text(record.title.isEmpty ? "生活片段" : record.title)
+                            .font(.title.bold())
+
+                        HStack(spacing: 12) {
+                            Label(String(record.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "), systemImage: "calendar")
+                            if !record.locationName.isEmpty {
+                                Label(record.locationName, systemImage: "mappin.and.ellipse")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    if !record.isPrivate {
-                        Button("编辑记录") {
-                            editTitle = record.title
-                            editContent = record.content
-                            editLocation = record.locationName
-                            editCategory = record.category
-                            editMood = record.mood
-                            isEditing = true
+
+                    MimiCard {
+                        Text(unlockedContent ?? record.content)
+                            .font(.body)
+                            .lineSpacing(6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    if record.isPrivate && unlockedContent == nil, let payload = record.encryptedPayload {
+                        MimiCard(style: .tinted) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("私密记录已加密")
+                                    .font(.headline)
+                                MimiInput(placeholder: "输入解锁密码", text: $unlockPass, systemImage: "lock", isSecure: true)
+                                MimiButton(title: "解密查看", systemImage: "lock.open") {
+                                    if let plain = try? SecurityManager.decrypt(payload: payload, password: unlockPass) {
+                                        unlockedContent = plain
+                                        unlockError = ""
+                                    } else {
+                                        unlockError = "密码错误"
+                                    }
+                                }
+                                if !unlockError.isEmpty {
+                                    Text(unlockError).font(.caption).foregroundStyle(.red)
+                                }
+                            }
                         }
                     }
-                    Button("移入回收站", role: .destructive) {
-                        db.softDeleteRecord(id: record.id)
-                        dismiss()
+
+                    if !record.isPrivate {
+                        MimiCard(style: .tinted) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                MimiSectionHeader(title: "AI 智能整理", subtitle: "独立保存建议，绝不覆盖原文", systemImage: "sparkles")
+                                MimiButton(title: organizing ? "正在分析..." : "生成标题、摘要与分类建议", variant: .secondary, isDisabled: organizing) {
+                                    Task {
+                                        organizing = true
+                                        await AIService.shared.organizeRecord(record, db: db)
+                                        annotations = db.annotationsForRecord(id: record.id)
+                                        organizing = false
+                                    }
+                                }
+                                ForEach(annotations) { ann in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Divider()
+                                        Text("建议标题：\(ann.generatedTitle)").font(.subheadline.bold())
+                                        Text("摘要：\(ann.summary)").font(.caption).foregroundStyle(.secondary)
+                                        Button("确认应用到档案") {
+                                            db.updateRecord(id: record.id, title: ann.generatedTitle, content: record.content, location: record.locationName, category: ann.suggestedCategory, mood: record.mood)
+                                            dismiss()
+                                        }
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(MimiTheme.accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        if !record.isPrivate {
+                            MimiButton(title: "编辑记录", systemImage: "pencil", variant: .secondary) {
+                                editTitle = record.title
+                                editContent = record.content
+                                editLocation = record.locationName
+                                editCategory = record.category
+                                editMood = record.mood
+                                isEditing = true
+                            }
+                        }
+                        MimiButton(title: "移入回收站", systemImage: "trash", variant: .ghost) {
+                            db.softDeleteRecord(id: record.id)
+                            dismiss()
+                        }
                     }
                 }
             }
+            .padding(18)
         }
-        .navigationTitle("记录详情")
+        .background(MimiTheme.pageBackground)
+        .navigationTitle("记忆详情")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             annotations = db.annotationsForRecord(id: record.id)
         }

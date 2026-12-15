@@ -3,52 +3,167 @@ import SwiftUI
 struct DataCentersView: View {
     @EnvironmentObject var db: DatabaseManager
 
+    private var totalBalance: Double {
+        db.financeAccounts.reduce(0) { $0 + $1.balance }
+    }
+
+    private var uniquePlaces: Int {
+        Set(db.records.map(\.locationName).filter { !$0.isEmpty }).count
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section("第四阶段：人生记忆博物馆") {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: MimiTheme.sectionSpacing) {
+                    // Life Museum Visual Hero
                     NavigationLink {
                         LifeMuseumView()
                     } label: {
-                        Label("人生博物馆（大事记 · 照片墙 · 成长故事）", systemImage: "building.columns.fill")
-                    }
-                }
+                        ZStack(alignment: .bottomLeading) {
+                            LinearGradient(
+                                colors: [Color(red: 0.14, green: 0.24, blue: 0.36), MimiTheme.accent],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            .frame(height: 170)
+                            .overlay(alignment: .topTrailing) {
+                                Image(systemName: "building.columns.fill")
+                                    .font(.system(size: 74, weight: .ultraLight))
+                                    .foregroundStyle(.white.opacity(0.14))
+                                    .padding(18)
+                            }
 
-                Section("第二阶段：生活数据中心") {
-                    NavigationLink { HealthCenterView() } label: {
-                        Label("健康中心 (\(db.healthMetrics.count))", systemImage: "heart.text.square.fill")
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("LIFE MUSEUM")
+                                    .font(.caption2.bold())
+                                    .tracking(1.5)
+                                    .foregroundStyle(.white.opacity(0.75))
+                                Text("人生记忆博物馆")
+                                    .font(.title2.bold())
+                                    .foregroundStyle(.white)
+                                Text("\(db.records.count) 份记忆 · \(db.mediaCount) 张照片媒体 · \(uniquePlaces) 个足迹地点")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            .padding(20)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: MimiTheme.heroCorner, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.10), radius: 12, x: 0, y: 5)
                     }
-                    NavigationLink { PeopleCenterView() } label: {
-                        Label("家庭与人物关系 (\(db.people.count))", systemImage: "person.2.fill")
-                    }
-                    NavigationLink { FinanceCenterView() } label: {
-                        Label("财务中心 (\(db.financeAccounts.count) 账户)", systemImage: "yensign.circle.fill")
-                    }
-                    NavigationLink { AssetsCenterView() } label: {
-                        Label("物品与资产 (\(db.assets.count))", systemImage: "shippingbox.fill")
-                    }
-                    NavigationLink { TravelCenterView() } label: {
-                        Label("旅行中心 (\(db.trips.count))", systemImage: "airplane.circle.fill")
-                    }
-                    NavigationLink { DocumentsCenterView() } label: {
-                        Label("文件档案 (\(db.documents.count))", systemImage: "doc.text.magnifyingglass")
-                    }
-                }
+                    .buttonStyle(MimiPressStyle())
 
-                Section("第五阶段：AI 人生管家") {
-                    NavigationLink { GoalsView() } label: {
-                        Label("人生目标 (\(db.goals.count))", systemImage: "target")
+                    // Health + Sparkline Chart Card
+                    NavigationLink {
+                        HealthCenterView()
+                    } label: {
+                        MimiCard {
+                            VStack(alignment: .leading, spacing: 12) {
+                                MimiSectionHeader(title: "健康趋势", subtitle: "Apple 健康与体征记录", systemImage: "heart.fill", actionTitle: "详情") {}
+                                if db.healthMetrics.isEmpty {
+                                    Text("暂无健康指标，点击录入体重、睡眠或连接 HealthKit。")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    HealthMiniBarChart(metrics: Array(db.healthMetrics.prefix(8).reversed()))
+                                }
+                            }
+                        }
                     }
-                    NavigationLink { HabitsView() } label: {
-                        Label("习惯打卡 (\(db.habits.count))", systemImage: "flame.fill")
+                    .buttonStyle(MimiPressStyle())
+
+                    // Finance Overview Card
+                    NavigationLink {
+                        FinanceCenterView()
+                    } label: {
+                        MimiCard {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Label("财务资产", systemImage: "yensign.circle.fill")
+                                        .font(.headline)
+                                        .foregroundStyle(MimiTheme.warmAmber)
+                                    Text("¥\(String(format: "%.2f", totalBalance))")
+                                        .font(.title2.bold().monospacedDigit())
+                                        .foregroundStyle(.primary)
+                                    Text("\(db.financeAccounts.count) 个账户 · \(db.financeTransactions.count) 笔流水")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
                     }
-                    NavigationLink { TasksView() } label: {
-                        Label("任务管理 (\(db.tasks.count))", systemImage: "checklist")
+                    .buttonStyle(MimiPressStyle())
+
+                    // Varied 2-Column Bento Grid for Life Centers
+                    VStack(alignment: .leading, spacing: 12) {
+                        MimiSectionHeader(title: "生活与管家中心", systemImage: "square.grid.2x2.fill")
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            bentoNavTile(title: "家庭与人物", count: "\(db.people.count) 位", icon: "person.2.fill", tint: .pink) { PeopleCenterView() }
+                            bentoNavTile(title: "旅行足迹", count: "\(db.trips.count) 次", icon: "airplane.circle.fill", tint: MimiTheme.cobalt) { TravelCenterView() }
+                            bentoNavTile(title: "物品资产", count: "\(db.assets.count) 件", icon: "shippingbox.fill", tint: .brown) { AssetsCenterView() }
+                            bentoNavTile(title: "文件档案", count: "\(db.documents.count) 份", icon: "doc.text.magnifyingglass", tint: .indigo) { DocumentsCenterView() }
+                            bentoNavTile(title: "人生目标", count: "\(db.goals.count) 项", icon: "target", tint: MimiTheme.accent) { GoalsView() }
+                            bentoNavTile(title: "习惯打卡", count: "\(db.habits.count) 个", icon: "flame.fill", tint: .orange) { HabitsView() }
+                        }
+                        NavigationLink {
+                            TasksView()
+                        } label: {
+                            MimiCard(padding: 14) {
+                                HStack {
+                                    Label("任务管理", systemImage: "checklist")
+                                        .font(.headline)
+                                        .foregroundStyle(MimiTheme.accent)
+                                    Spacer()
+                                    Text("\(db.tasks.filter { $0.status != "done" }.count) 项待办")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                        .buttonStyle(MimiPressStyle())
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
             }
-            .navigationTitle("数据中心")
+            .background(MimiTheme.pageBackground)
+            .navigationTitle("数据")
         }
+    }
+
+    private func bentoNavTile<Dest: View>(title: String, count: String, icon: String, tint: Color, @ViewBuilder dest: () -> Dest) -> some View {
+        NavigationLink(destination: dest) {
+            MimiStatTile(title: title, value: count, systemImage: icon, tint: tint)
+        }
+        .buttonStyle(MimiPressStyle())
+    }
+}
+
+struct HealthMiniBarChart: View {
+    let metrics: [HealthMetric]
+    var body: some View {
+        let maxVal = max(metrics.map(\.valueNum).max() ?? 1, 1)
+        HStack(alignment: .bottom, spacing: 8) {
+            ForEach(metrics) { m in
+                VStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(MimiTheme.accent.gradient)
+                        .frame(height: max(12, CGFloat(m.valueNum / maxVal) * 56))
+                    Text(String(m.recordedAt.dropFirst(8).prefix(2)))
+                        .font(.system(size: 9))
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 76)
     }
 }
 
@@ -68,60 +183,74 @@ struct LifeMuseumView: View {
     }
 
     var body: some View {
-        List {
-            Section("个人成长故事") {
-                Button(generating ? "正在生成..." : "基于真实档案生成成长故事") {
-                    Task {
-                        generating = true
-                        growthStory = await AIService.shared.generatePeriodSummary(period: "人生阶段成长", db: db)
-                        generating = false
-                    }
-                }
-                .disabled(generating)
-                if !growthStory.isEmpty {
-                    Text(growthStory).font(.subheadline)
-                }
-            }
-
-            Section("照片墙 (\(db.mediaAssets.count))") {
-                if db.mediaAssets.isEmpty {
-                    Text("在「记录」页拍摄或导入照片后将在此展出。").foregroundStyle(.secondary)
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
-                        ForEach(db.mediaAssets) { asset in
-                            MediaThumbView(asset: asset)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: MimiTheme.sectionSpacing) {
+                MimiCard(style: .tinted) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        MimiSectionHeader(title: "个人成长故事", systemImage: "book.pages.fill")
+                        MimiButton(title: generating ? "正在撰写..." : "生成人生阶段成长故事", systemImage: "sparkles", variant: .secondary, isDisabled: generating) {
+                            Task {
+                                generating = true
+                                growthStory = await AIService.shared.generatePeriodSummary(period: "人生阶段成长", db: db)
+                                generating = false
+                            }
+                        }
+                        if !growthStory.isEmpty {
+                            Text(growthStory)
+                                .font(.subheadline)
+                                .lineSpacing(4)
                         }
                     }
-                    .padding(.vertical, 4)
                 }
-            }
 
-            Section("人生大事记 (\(milestones.count))") {
-                if milestones.isEmpty { Text("收藏记录或标记为事件后自动展出").foregroundStyle(.secondary) }
-                ForEach(milestones) { m in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(m.title.isEmpty ? "重要时刻" : m.title).font(.headline)
-                        Text(m.content).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        Text(String(m.occurredAt.prefix(10))).font(.caption2).foregroundStyle(.tertiary)
+                VStack(alignment: .leading, spacing: 12) {
+                    MimiSectionHeader(title: "记忆照片墙", subtitle: "共 \(db.mediaAssets.count) 份珍藏媒体", systemImage: "photo.on.rectangle.angled")
+                    if db.mediaAssets.isEmpty {
+                        MimiCard { MimiEmptyState(systemImage: "photo", title: "照片墙为空", subtitle: "在记录中心导入照片后将在此展出。") }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
+                            ForEach(db.mediaAssets) { asset in
+                                MediaThumbView(asset: asset, width: .infinity, height: 110)
+                            }
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    MimiSectionHeader(title: "人生大事记", systemImage: "star.fill")
+                    if milestones.isEmpty {
+                        MimiCard { Text("收藏记录或标记为「事件」后将在此展出。").font(.subheadline).foregroundStyle(.secondary) }
+                    } else {
+                        ForEach(milestones) { m in
+                            MimiCard(padding: 14) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(m.title.isEmpty ? "重要时刻" : m.title).font(.headline)
+                                    Text(m.content).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    Text(String(m.occurredAt.prefix(10))).font(.caption2).foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !places.isEmpty {
+                    MimiCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            MimiSectionHeader(title: "人生足迹 (\(places.count))", systemImage: "mappin.and.ellipse")
+                            ForEach(places, id: \.self) { p in
+                                Label(p, systemImage: "mappin.circle.fill")
+                                    .font(.subheadline)
+                                    .foregroundStyle(MimiTheme.accent)
+                            }
+                        }
                     }
                 }
             }
-
-            Section("家庭记忆 (\(familyMemories.count)) · 旅行 (\(db.trips.count))") {
-                ForEach(familyMemories.prefix(5)) { f in
-                    Text("\(String(f.occurredAt.prefix(10))) · \(f.title.isEmpty ? f.content.prefix(20) : Substring(f.title))")
-                }
-                ForEach(db.trips.prefix(5)) { t in
-                    Text("旅行 · \(t.title) (\(t.destination))")
-                }
-            }
-
-            Section("人生足迹地点 (\(places.count))") {
-                if places.isEmpty { Text("记录中填写地点后自动生成").foregroundStyle(.secondary) }
-                ForEach(places, id: \.self) { p in Label(p, systemImage: "mappin.and.ellipse") }
-            }
+            .padding(18)
         }
+        .background(MimiTheme.pageBackground)
         .navigationTitle("人生记忆博物馆")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
