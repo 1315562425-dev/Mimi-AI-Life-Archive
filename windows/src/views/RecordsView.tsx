@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, RECORD_TYPES } from '../api/client';
+import { addOfflineRecord, getCachedRecords, saveCachedRecords } from '../api/localStore';
 import { EmptyState, ErrorBanner } from '../components/Common';
 
 interface RecordItem {
@@ -18,7 +19,7 @@ interface RecordItem {
 }
 
 export function RecordsView() {
-  const [records, setRecords] = useState<RecordItem[]>([]);
+  const [records, setRecords] = useState<RecordItem[]>(() => getCachedRecords() as RecordItem[]);
   const [selected, setSelected] = useState<{
     record: RecordItem;
     annotations: Array<{ id: string; summary: string; generated_title: string; suggested_category: string; suggested_tags_json: string; model_name: string }>;
@@ -49,8 +50,13 @@ export function RecordsView() {
     if (filterType) params.set('type', filterType);
     if (filterQ) params.set('q', filterQ);
     api<{ items: RecordItem[] }>(`/api/records?${params.toString()}`)
-      .then((d) => setRecords(d.items))
-      .catch((e) => setError(e.message));
+      .then((d) => {
+        setRecords(d.items);
+        if (!filterType && !filterQ) saveCachedRecords(d.items);
+      })
+      .catch((e) => {
+        setError(e.message);
+      });
   };
 
   useEffect(() => { load(); }, [filterType]);
@@ -76,7 +82,12 @@ export function RecordsView() {
         await api(`/api/records/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
         setEditingId(null);
       } else {
-        await api('/api/records', { method: 'POST', body: JSON.stringify(payload) });
+        try {
+          await api('/api/records', { method: 'POST', body: JSON.stringify(payload) });
+        } catch {
+          const localRec = addOfflineRecord(payload);
+          setRecords((prev) => [localRec as RecordItem, ...prev]);
+        }
       }
       setForm({ record_type: 'text', title: '', content: '', location_name: '', category: '日常', tags: '', mood: '', is_private: false, private_passphrase: '' });
       load();

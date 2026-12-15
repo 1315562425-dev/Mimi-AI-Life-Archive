@@ -11,6 +11,7 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
+import { checkBackendHealth, isBackendOnline, onBackendStatusChange } from './api/client';
 import { DashboardView } from './views/DashboardView';
 import { RecordsView } from './views/RecordsView';
 import { MediaSearchView } from './views/MediaSearchView';
@@ -34,11 +35,16 @@ const NAV_ITEMS = [
 export function App() {
   const [tab, setTab] = useState('home');
   const [theme, setTheme] = useState(() => localStorage.getItem('mimi-theme') || 'light');
+  const [online, setOnline] = useState(() => isBackendOnline());
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('mimi-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    return onBackendStatusChange(setOnline);
+  }, []);
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   const currentTitle = NAV_ITEMS.find((n) => n.id === tab)?.label || '咪咪 AI 人生档案';
@@ -69,7 +75,14 @@ export function App() {
         <header className="topbar">
           <div style={{ fontWeight: 600, fontSize: 15 }}>{currentTitle}</div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span className="badge badge-accent">本地 SQLite 优先</span>
+            <button
+              className="btn"
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => checkBackendHealth()}
+              title="点击检测本地 SQLite 服务状态"
+            >
+              {online ? '● 本地 SQLite 已连接' : '○ 离线模式（点此重连）'}
+            </button>
             <button className="btn" onClick={toggleTheme} title="切换深浅模式">
               {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
               <span>{theme === 'dark' ? '浅色' : '深色'}</span>

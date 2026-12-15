@@ -4,32 +4,115 @@ const isSameBackend = typeof window !== 'undefined' && window.location.port === 
 
 export const API_BASE = envBase || (isDevVite || isSameBackend ? '' : 'http://127.0.0.1:19527');
 
-export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(opts.headers || {}),
-    },
-    ...opts,
-  });
+export interface NetworkLogEntry {
+  time: string;
+  path: string;
+  error: string;
+}
 
-  const contentType = res.headers.get('content-type') || '';
-  const text = await res.text();
-  if (!contentType.includes('application/json')) {
-    throw new Error(`本地服务未返回 JSON（可能未启动 http://127.0.0.1:19527 服务）：${text.slice(0, 60)}`);
+const networkLogs: NetworkLogEntry[] = [];
+let backendOnline = true;
+const listeners = new Set<(online: boolean) => void>();
+
+export function isBackendOnline() {
+  return backendOnline;
+}
+
+export function onBackendStatusChange(cb: (online: boolean) => void) {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+function setOnline(val: boolean) {
+  if (backendOnline !== val) {
+    backendOnline = val;
+    listeners.forEach((cb) => cb(val));
+  }
+}
+
+export function getNetworkLogs(): NetworkLogEntry[] {
+  return [...networkLogs];
+}
+
+function recordError(path: string, message: string) {
+  networkLogs.unshift({ time: new Date().toISOString(), path, error: message });
+  if (networkLogs.length > 30) networkLogs.pop();
+}
+
+export async function api<T = unknown>(
+  path: string,
+  opts: RequestInit & { retries?: number; timeoutMs?: number } = {}
+): Promise<T> {
+  const { retries = 2, timeoutMs = 10000, ...fetchOpts } = opts;
+  const url = `${API_BASE}${path}`;
+
+  let lastErr: Error = new Error('未知网络错误');
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(fetchOpts.headers || {}),
+        },
+        signal: controller.signal,
+        ...fetchOpts,
+      });
+      clearTimeout(timer);
+
+      const contentType = res.headers.get('content-type') || '';
+      const text = await res.text();
+      if (!contentType.includes('application/json')) {
+        throw new Error(`服务端未返回 JSON (${res.status})：${text.slice(0, 60)}`);
+      }
+
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`JSON 解析失败：${text.slice(0, 80)}`);
+      }
+
+      if (!res.ok) {
+        throw new Error((data.error as string) || `请求失败 (${res.status})`);
+      }
+
+      setOnline(true);
+      return data as T;
+    } catch (err: unknown) {
+      clearTimeout(timer);
+      const e = err as Error;
+      if (e.name === 'AbortError') {
+        lastErr = new Error(`请求超时 (${timeoutMs}ms)：${path}`);
+      } else if (e.message === 'Failed to fetch' || e.name === 'TypeError') {
+        lastErr = new Error(`本地服务未连接 (${API_BASE || '当前主机'})，已切换离线模式`);
+      } else {
+        lastErr = e;
+      }
+
+      if (attempt < retries && (e.message === 'Failed to fetch' || e.name === 'TypeError')) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      break;
+    }
   }
 
-  let data: Record<string, unknown>;
+  setOnline(false);
+  recordError(path, lastErr.message);
+  throw lastErr;
+}
+
+export async function checkBackendHealth(): Promise<boolean> {
   try {
-    data = JSON.parse(text);
+    await api('/api/healthz', { retries: 0, timeoutMs: 2500 });
+    return true;
   } catch {
-    throw new Error(`响应解析失败：${text.slice(0, 80)}`);
+    return false;
   }
-
-  if (!res.ok) {
-    throw new Error((data.error as string) || `请求失败 (${res.status})`);
-  }
-  return data as T;
 }
 
 export const RECORD_TYPES = [

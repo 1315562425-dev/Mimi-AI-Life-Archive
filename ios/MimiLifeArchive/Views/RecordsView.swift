@@ -110,8 +110,10 @@ struct RecordsView: View {
                             .onChange(of: selectedPhoto) { item in
                                 Task {
                                     if let data = try? await item?.loadTransferable(type: Data.self) {
-                                        let dest = db.mediaDir.appendingPathComponent("\(UUID().uuidString).dat")
+                                        let name = "\(UUID().uuidString).dat"
+                                        let dest = db.mediaDir.appendingPathComponent(name)
                                         try? data.write(to: dest)
+                                        db.saveMediaAsset(mediaType: "photo", fileName: name, data: data, localPath: dest.path)
                                         mediaNotice = "已保存相册媒体 (\(data.count / 1024) KB)"
                                     }
                                 }
@@ -160,8 +162,10 @@ struct RecordsView: View {
                     .sheet(isPresented: $showCamera) {
                         CameraPicker { image in
                             if let data = image.jpegData(compressionQuality: 0.85) {
-                                let dest = db.mediaDir.appendingPathComponent("\(UUID().uuidString).jpg")
+                                let name = "\(UUID().uuidString).jpg"
+                                let dest = db.mediaDir.appendingPathComponent(name)
                                 try? data.write(to: dest)
+                                db.saveMediaAsset(mediaType: "photo", fileName: name, data: data, localPath: dest.path)
                                 mediaNotice = "已保存相机照片 (\(data.count / 1024) KB)"
                             }
                         }
@@ -173,6 +177,7 @@ struct RecordsView: View {
                                 if let data = try? Data(contentsOf: url) {
                                     let dest = db.mediaDir.appendingPathComponent("\(UUID().uuidString)_\(url.lastPathComponent)")
                                     try? data.write(to: dest)
+                                    db.saveMediaAsset(mediaType: "file", fileName: url.lastPathComponent, data: data, localPath: dest.path)
                                     mediaNotice = "已导入文件：\(url.lastPathComponent)"
                                 }
                             }

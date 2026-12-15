@@ -26,6 +26,7 @@ final class DatabaseManager: ObservableObject {
     @Published var tasks: [TaskItem] = []
     @Published var qaSessions: [QASession] = []
     @Published var insights: [ObserverInsight] = []
+    @Published var mediaCount: Int = 0
 
     var deviceId: String {
         if let id = UserDefaults.standard.string(forKey: "mimi_device_id") { return id }
@@ -124,6 +125,11 @@ final class DatabaseManager: ObservableObject {
         CREATE TABLE IF NOT EXISTS observer_insights (
             id TEXT PRIMARY KEY, title TEXT NOT NULL, evidence_summary TEXT NOT NULL, is_inference INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS media_assets (
+            id TEXT PRIMARY KEY, record_id TEXT, media_type TEXT NOT NULL, file_name TEXT NOT NULL,
+            file_size INTEGER NOT NULL DEFAULT 0, sha256 TEXT NOT NULL, local_path TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
         """)
     }
 
@@ -155,6 +161,7 @@ final class DatabaseManager: ObservableObject {
 
     func reloadAll() {
         loadRecords()
+        loadMediaCount()
         loadPeople()
         loadHealth()
         loadFinance()
@@ -163,6 +170,38 @@ final class DatabaseManager: ObservableObject {
         loadDocuments()
         loadButler()
         loadQA()
+    }
+
+    func saveMediaAsset(mediaType: String, fileName: String, data: Data, localPath: String) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let sql = "INSERT INTO media_assets (id, media_type, file_name, file_size, sha256, local_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, mediaType, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, fileName, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int64(stmt, 4, Int64(data.count))
+            sqlite3_bind_text(stmt, 5, sha, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, localPath, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 7, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadMediaCount()
+    }
+
+    func loadMediaCount() {
+        var count = 0
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM media_assets", -1, &stmt, nil) == SQLITE_OK {
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                count = Int(sqlite3_column_int(stmt, 0))
+            }
+        }
+        sqlite3_finalize(stmt)
+        mediaCount = count
     }
 
     // MARK: - Records CRUD

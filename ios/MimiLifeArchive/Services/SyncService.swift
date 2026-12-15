@@ -13,18 +13,38 @@ final class SyncService: ObservableObject {
     @Published var syncToken: String {
         didSet { UserDefaults.standard.set(syncToken, forKey: "mimi_sync_token") }
     }
-    @Published var statusText: String = "未同步"
+    @Published var statusText: String = "本地离线模式（未连接 Windows）"
+    @Published var lastErrorLog: String = ""
 
     private init() {
-        self.hostAddress = UserDefaults.standard.string(forKey: "mimi_sync_host") ?? "192.168.1.100"
+        self.hostAddress = UserDefaults.standard.string(forKey: "mimi_sync_host") ?? ""
         self.hostPort = UserDefaults.standard.string(forKey: "mimi_sync_port") ?? "19527"
         self.syncToken = UserDefaults.standard.string(forKey: "mimi_sync_token") ?? ""
+        if !syncToken.isEmpty && !hostAddress.isEmpty {
+            self.statusText = "已配对 (\(hostAddress):\(hostPort)) · 按需同步"
+        }
+    }
+
+    private func validateHost() -> URL? {
+        let trimmed = hostAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            statusText = "未配置 Windows 局域网 IP（本地离线可用）"
+            return nil
+        }
+        if trimmed == "localhost" || trimmed == "127.0.0.1" {
+            statusText = "iPhone 端不可使用 localhost/127.0.0.1，请填写 Windows 局域网 IP"
+            lastErrorLog = "拒绝无效地址：\(trimmed)"
+            return nil
+        }
+        return URL(string: "http://\(trimmed):\(hostPort)")
     }
 
     func pairWithWindows(pin: String, db: DatabaseManager) async {
-        guard let url = URL(string: "http://\(hostAddress):\(hostPort)/api/sync/pair") else { return }
+        guard let base = validateHost() else { return }
+        let url = base.appendingPathComponent("api/sync/pair")
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
+        req.timeoutInterval = 12
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: [String: Any] = [
             "device_id": db.deviceId,
@@ -34,27 +54,36 @@ final class SyncService: ObservableObject {
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         do {
-            let (data, _) = try await URLSession.shared.data(for: req)
+            let (data, response) = try await URLSession.shared.data(for: req)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                statusText = "配对失败 (HTTP \(http.statusCode))"
+                lastErrorLog = String(data: data, encoding: .utf8) ?? ""
+                return
+            }
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let token = json["sync_token"] as? String {
                 self.syncToken = token
                 self.statusText = "配对成功！"
+                self.lastErrorLog = ""
             } else {
                 self.statusText = "配对失败，请检查 PIN 码"
             }
         } catch {
-            self.statusText = "连接 Windows 失败：\(error.localizedDescription)"
+            self.statusText = "Windows 不可达，保持本地离线运行"
+            self.lastErrorLog = error.localizedDescription
         }
     }
 
     func syncDelta(db: DatabaseManager) async {
         guard !syncToken.isEmpty else {
-            statusText = "请先配对 Windows 设备"
+            statusText = "请先在下方配对 Windows 设备"
             return
         }
-        guard let url = URL(string: "http://\(hostAddress):\(hostPort)/api/sync/delta") else { return }
+        guard let base = validateHost() else { return }
+        let url = base.appendingPathComponent("api/sync/delta")
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
+        req.timeoutInterval = 15
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(db.deviceId, forHTTPHeaderField: "X-Mimi-Device-Id")
         req.setValue(syncToken, forHTTPHeaderField: "X-Mimi-Sync-Token")
@@ -96,9 +125,11 @@ final class SyncService: ObservableObject {
                 let pulled = json["pulled"] as? Int ?? 0
                 let conflicts = json["conflicts"] as? Int ?? 0
                 statusText = "同步完成：上传 \(pushed)，拉取 \(pulled)，冲突 \(conflicts)"
+                lastErrorLog = ""
             }
         } catch {
-            statusText = "同步失败：\(error.localizedDescription)"
+            statusText = "同步失败（离线不受影响）：\(error.localizedDescription)"
+            lastErrorLog = error.localizedDescription
         }
     }
 }

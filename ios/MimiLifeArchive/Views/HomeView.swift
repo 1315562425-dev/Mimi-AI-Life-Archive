@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject var db: DatabaseManager
+    @StateObject private var sync = SyncService.shared
 
     private var todayStr: String {
         String(DatabaseManager.nowISO().prefix(10))
@@ -19,7 +20,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("今日概览 · \(todayStr)") {
+                Section("今日生活概览 · \(todayStr)") {
                     HStack {
                         StatBadge(title: "今日记录", value: "\(todayRecords.count)")
                         Spacer()
@@ -28,24 +29,47 @@ struct HomeView: View {
                         StatBadge(title: "健康指标", value: "\(db.healthMetrics.count)")
                     }
                     .padding(.vertical, 4)
-                    Text("天气接口已预留 · 本地 SQLite 离线可用")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
-                Section("最近人生记忆") {
+                Section("快捷入口") {
+                    NavigationLink("人生时间轴 (\(db.records.count) 条记录)") { RecordsView() }
+                    NavigationLink("健康数据中心") { HealthCenterView() }
+                    NavigationLink("AI 人生助手") { AILifeView() }
+                }
+
+                Section("本地数据与同步状态") {
+                    HStack {
+                        Text("本地 SQLite 数据库")
+                        Spacer()
+                        Text("就绪 · \(db.records.count) 记录 / \(db.mediaCount) 媒体")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("网络与同步状态")
+                        Text(sync.statusText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Section("最近记录") {
                     if db.records.isEmpty {
                         Text("暂无记录，前往「记录」标签开始记录。")
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(db.records.prefix(6)) { rec in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(rec.title.isEmpty ? "无标题" : rec.title).font(.headline)
-                                    Spacer()
-                                    Text(rec.category).font(.caption).padding(.horizontal, 6).padding(.vertical, 2).background(.thinMaterial).clipShape(Capsule())
+                            NavigationLink {
+                                RecordDetailView(record: rec)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(rec.title.isEmpty ? "无标题" : rec.title).font(.headline)
+                                        Spacer()
+                                        Text(rec.category).font(.caption).padding(.horizontal, 6).padding(.vertical, 2).background(.thinMaterial).clipShape(Capsule())
+                                    }
+                                    Text(rec.content).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                                 }
-                                Text(rec.content).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
                     }
