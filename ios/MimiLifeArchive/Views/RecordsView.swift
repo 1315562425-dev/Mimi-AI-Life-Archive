@@ -39,7 +39,7 @@ struct RecordsView: View {
 
     @State private var mapRegion = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 30.2741, longitude: 120.1551),
-        span: MKCoordinateSpan(latitudeDelta: 0.5, longitude: 0.5)
+        span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)
     )
 
     var filtered: [LifeRecord] {
