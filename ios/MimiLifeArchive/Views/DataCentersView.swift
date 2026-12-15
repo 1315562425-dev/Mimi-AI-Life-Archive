@@ -27,19 +27,32 @@ struct DataCentersView: View {
                         )
                     }.buttonStyle(MimiPressStyle())
 
-                    // 2. 照片视频展厅 (Visual Strip Pavilion)
+                    // 2. 照片视频展厅 (Pure White Card + Dashed "+ 添加影像" Placeholder when few photos)
                     NavigationLink { LifeMuseumView() } label: {
                         MimiCard {
                             VStack(alignment: .leading, spacing: 12) {
                                 MimiSectionHeader(title: "照片视频展厅", subtitle: "个人数字展厅 · 年度照片电影 · 共 \(db.mediaCount) 份媒体", systemImage: "photo.artframe")
-                                if db.mediaAssets.isEmpty {
-                                    Text("暂无媒体展品，导入照片或视频后将在此陈列。").font(.caption).foregroundStyle(.secondary)
-                                } else {
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 10) {
-                                            ForEach(db.mediaAssets.prefix(5)) { asset in
-                                                MediaThumbView(asset: asset, width: 92, height: 92)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 10) {
+                                        ForEach(db.mediaAssets.prefix(5)) { asset in
+                                            MediaThumbView(asset: asset, width: 96, height: 96)
+                                        }
+                                        if db.mediaAssets.count < 3 {
+                                            VStack(spacing: 6) {
+                                                Image(systemName: "plus")
+                                                    .font(.title3)
+                                                    .foregroundStyle(settings.visualTheme.accentColor)
+                                                Text("添加影像")
+                                                    .font(.caption2.weight(.medium))
+                                                    .foregroundStyle(.secondary)
                                             }
+                                            .frame(width: 96, height: 96)
+                                            .background(settings.visualTheme.softAccentBackground.opacity(0.3))
+                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                    .stroke(settings.visualTheme.accentColor.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                                            )
                                         }
                                     }
                                 }
@@ -61,12 +74,17 @@ struct DataCentersView: View {
                         }
                     }.buttonStyle(MimiPressStyle())
 
-                    // 4. 旅行地图 & 5. 财务资产 (Asymmetric Split)
+                    // 4. 旅行地图 & 5. 财务资产 (Unified Pure White #FFFFFF Bento Cards)
                     HStack(spacing: 12) {
                         NavigationLink { MemoryMapView() } label: {
-                            MimiCard(style: .tinted, padding: 16) {
+                            MimiCard(padding: 16) {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "map.fill").font(.title2).foregroundStyle(MimiTheme.cobalt)
+                                    Image(systemName: "map.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(MimiTheme.cobalt)
+                                        .padding(8)
+                                        .background(MimiTheme.cobalt.opacity(0.12))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
                                     Text("旅行地图展厅").font(.headline).foregroundStyle(.primary)
                                     Text("\(db.trips.count) 次旅行 · \(uniquePlaces) 地点").font(.caption).foregroundStyle(.secondary)
                                 }
@@ -76,7 +94,12 @@ struct DataCentersView: View {
                         NavigationLink { FinanceCenterView() } label: {
                             MimiCard(padding: 16) {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "yensign.circle.fill").font(.title2).foregroundStyle(MimiTheme.warmAmber)
+                                    Image(systemName: "yensign.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(MimiTheme.warmAmber)
+                                        .padding(8)
+                                        .background(MimiTheme.warmAmber.opacity(0.12))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
                                     Text("财务资产展厅").font(.headline).foregroundStyle(.primary)
                                     Text("¥\(String(format: "%.0f", totalBalance))").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.primary)
                                 }

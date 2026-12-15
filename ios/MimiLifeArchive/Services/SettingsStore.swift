@@ -17,16 +17,23 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var accentColor: Color {
         switch self {
-        case .lightEditorial: return Color(red: 0.12, green: 0.37, blue: 0.30)
+        case .lightEditorial: return Color(red: 30/255, green: 77/255, blue: 59/255) // #1E4D3B
         case .darkMuseum: return Color(red: 0.83, green: 0.69, blue: 0.42)
         case .futureTech: return Color(red: 0.22, green: 0.74, blue: 0.97)
         case .warmLife: return Color(red: 0.78, green: 0.35, blue: 0.20)
         }
     }
 
+    var softAccentBackground: Color {
+        switch self {
+        case .lightEditorial: return Color(red: 235/255, green: 242/255, blue: 238/255) // #EBF2EE
+        default: return accentColor.opacity(0.14)
+        }
+    }
+
     var pageBackground: Color {
         switch self {
-        case .lightEditorial: return Color(red: 0.965, green: 0.957, blue: 0.933)
+        case .lightEditorial: return Color(red: 247/255, green: 246/255, blue: 242/255) // #F7F6F2
         case .darkMuseum: return Color(red: 0.05, green: 0.055, blue: 0.065)
         case .futureTech: return Color(red: 0.03, green: 0.05, blue: 0.10)
         case .warmLife: return Color(red: 0.98, green: 0.95, blue: 0.91)
@@ -35,7 +42,7 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var cardBackground: Color {
         switch self {
-        case .lightEditorial: return Color.white
+        case .lightEditorial: return Color.white // #FFFFFF
         case .darkMuseum: return Color(red: 0.11, green: 0.115, blue: 0.13)
         case .futureTech: return Color(red: 0.08, green: 0.11, blue: 0.19)
         case .warmLife: return Color(red: 1.0, green: 0.985, blue: 0.965)
@@ -44,7 +51,7 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var elevatedSurface: Color {
         switch self {
-        case .lightEditorial: return Color(red: 0.93, green: 0.92, blue: 0.89)
+        case .lightEditorial: return Color(red: 235/255, green: 242/255, blue: 238/255).opacity(0.65)
         case .darkMuseum: return Color(red: 0.16, green: 0.17, blue: 0.19)
         case .futureTech: return Color(red: 0.12, green: 0.16, blue: 0.27)
         case .warmLife: return Color(red: 0.95, green: 0.90, blue: 0.85)

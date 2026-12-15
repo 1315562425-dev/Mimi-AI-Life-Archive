@@ -62,15 +62,50 @@ struct RecordsView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottomTrailing) {
-                VStack(spacing: 0) {
-                    Picker("浏览方式", selection: $displayMode) {
-                        ForEach(RecordsDisplayMode.allCases) { m in
-                            Text(m.rawValue).tag(m)
+                VStack(spacing: 10) {
+                    // Merged Header: Large Title "记录" + 36x36 Pure White Circular Favorite Button
+                    HStack(alignment: .center) {
+                        Text("记录")
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .tracking(-0.5)
+                        Spacer()
+                        Button {
+                            withAnimation(.spring()) { onlyFavorites.toggle() }
+                        } label: {
+                            Image(systemName: onlyFavorites ? "star.fill" : "star")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(onlyFavorites ? MimiTheme.warmAmber : .primary)
+                                .frame(width: 36, height: 36)
+                                .background(MimiTheme.cardBackground)
+                                .clipShape(Circle())
+                                .shadow(color: MimiTheme.cardShadow, radius: 6, x: 0, y: 2)
                         }
                     }
-                    .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.top, 8)
+
+                    // Lightweight Capsule Switcher (replacing heavy gray segmented bar)
+                    HStack(spacing: 6) {
+                        ForEach(RecordsDisplayMode.allCases) { mode in
+                            let active = displayMode == mode
+                            Button {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                    displayMode = mode
+                                }
+                            } label: {
+                                Text(mode.rawValue)
+                                    .font(.caption.weight(active ? .bold : .medium))
+                                    .foregroundStyle(active ? MimiTheme.accent : .secondary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(active ? MimiTheme.cardBackground : Color.clear)
+                                    .clipShape(Capsule())
+                                    .shadow(color: active ? MimiTheme.cardShadow : .clear, radius: 4, x: 0, y: 2)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 16)
 
                     Group {
                         switch displayMode {
@@ -101,17 +136,7 @@ struct RecordsView: View {
                 .padding(.bottom, 18)
             }
             .searchable(text: $searchText, prompt: "搜索标题、正文、地点、分类...")
-            .navigationTitle("记录")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        withAnimation(.spring()) { onlyFavorites.toggle() }
-                    } label: {
-                        Image(systemName: onlyFavorites ? "star.fill" : "star")
-                            .foregroundStyle(onlyFavorites ? MimiTheme.warmAmber : .primary)
-                    }
-                }
-            }
+            .navigationBarHidden(true)
             .sheet(isPresented: $showComposer) {
                 composerSheet
             }
@@ -132,10 +157,53 @@ struct RecordsView: View {
 
         return ScrollView(showsIndicators: false) {
             if filtered.isEmpty {
-                MimiEmptyState(systemImage: "square.and.pencil", title: "博物馆展厅暂无展品", subtitle: "轻触右下角「+」，留下此刻的想法、照片或语音。", actionTitle: "写一条") {
-                    showComposer = true
+                MimiCard {
+                    VStack(spacing: 14) {
+                        MimiEmptyState(systemImage: "square.and.pencil", title: "博物馆展厅暂无展品", subtitle: "轻触下方按钮，留下此刻的想法、照片或语音。", actionTitle: "写一条") {
+                            selectedType = .text
+                            showComposer = true
+                        }
+                        HStack(spacing: 10) {
+                            Button {
+                                selectedType = .photo
+                                showComposer = true
+                            } label: {
+                                Label("随手拍", systemImage: "camera")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(MimiTheme.accentSoft)
+                                    .foregroundStyle(MimiTheme.accent)
+                                    .clipShape(Capsule())
+                            }
+                            Button {
+                                selectedType = .inspiration
+                                showComposer = true
+                            } label: {
+                                Label("记想法", systemImage: "lightbulb")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(MimiTheme.accentSoft)
+                                    .foregroundStyle(MimiTheme.accent)
+                                    .clipShape(Capsule())
+                            }
+                            Button {
+                                selectedType = .voice
+                                showComposer = true
+                            } label: {
+                                Label("录语音", systemImage: "mic")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(MimiTheme.accentSoft)
+                                    .foregroundStyle(MimiTheme.accent)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
                 }
-                .padding(.top, 40)
+                .padding(16)
             } else {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     ForEach(sortedMonths, id: \.self) { ym in

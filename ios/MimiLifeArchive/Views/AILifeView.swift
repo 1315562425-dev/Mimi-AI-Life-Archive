@@ -12,12 +12,12 @@ struct AILifeView: View {
     @State private var generatingSummary = false
     @State private var pulse = false
 
-    private let quickPrompts = [
-        "我去年今天做了什么？",
-        "我最近身体发生了什么变化？",
-        "我和家人去过哪里？",
-        "帮我整理今年的人生变化",
-        "我最近经常做什么事情？"
+    private let quickPrompts: [(text: String, icon: String)] = [
+        ("我去年今天做了什么？", "clock"),
+        ("我最近身体发生了什么变化？", "heart"),
+        ("我和家人去过哪里？", "airplane"),
+        ("帮我整理今年的人生变化", "chart.line.uptrend.xyaxis"),
+        ("我最近经常做什么事情？", "sparkles")
     ]
 
     var body: some View {
@@ -40,31 +40,38 @@ struct AILifeView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Image(systemName: "arrow.up.right.circle.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(settings.visualTheme.accentColor)
+                                Image(systemName: "arrow.up")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 34, height: 34)
+                                    .background(settings.visualTheme.accentColor)
+                                    .clipShape(Circle())
                             }
-                            .padding(16)
+                            .padding(.leading, 16)
+                            .padding(.trailing, 8)
+                            .padding(.vertical, 8)
                             .background(settings.visualTheme.cardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(MimiTheme.cardBorder, lineWidth: 1))
+                            .shadow(color: MimiTheme.cardShadow, radius: 12, x: 0, y: 6)
                         }
                         .buttonStyle(MimiPressStyle())
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
-                                ForEach(quickPrompts, id: \.self) { p in
+                                ForEach(quickPrompts, id: \.text) { p in
                                     Button {
-                                        initialPrompt = p
+                                        initialPrompt = p.text
                                         showFullChat = true
                                     } label: {
-                                        Text(p)
+                                        Label(p.text, systemImage: p.icon)
                                             .font(.caption.weight(.medium))
                                             .padding(.horizontal, 12)
-                                            .padding(.vertical, 7)
+                                            .padding(.vertical, 8)
                                             .background(settings.visualTheme.cardBackground)
                                             .foregroundStyle(.primary)
                                             .clipShape(Capsule())
+                                            .overlay(Capsule().stroke(MimiTheme.cardBorder, lineWidth: 1))
                                     }
                                     .buttonStyle(MimiPressStyle())
                                 }
@@ -72,15 +79,15 @@ struct AILifeView: View {
                         }
                     }
 
-                    // 3. Memory Exploration Center
+                    // 3. Memory Exploration Center (Compact + 0.06 Watermark Icons)
                     VStack(alignment: .leading, spacing: 12) {
                         MimiSectionHeader(title: "记忆探索中心", systemImage: "point.3.connected.trianglepath.dotted")
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                             NavigationLink { RelationshipGraphView() } label: {
-                                MimiStatTile(title: "人生关系网络", value: "\(db.people.count) 人物", systemImage: "point.3.connected.trianglepath.dotted", tint: .pink)
+                                explorationCard(title: "人生关系网络", value: "\(db.people.count) 人物", icon: "point.3.connected.trianglepath.dotted", tint: .pink)
                             }.buttonStyle(MimiPressStyle())
                             NavigationLink { LifeTrendsView() } label: {
-                                MimiStatTile(title: "人生变化分析", value: "\(db.records.count) 记录", systemImage: "chart.xyaxis.line", tint: MimiTheme.cobalt)
+                                explorationCard(title: "人生变化分析", value: "\(db.records.count) 记录", icon: "chart.xyaxis.line", tint: MimiTheme.cobalt)
                             }.buttonStyle(MimiPressStyle())
                         }
                     }
@@ -183,8 +190,37 @@ struct AILifeView: View {
         }
     }
 
+    private func explorationCard(title: String, value: String, icon: String, tint: Color) -> some View {
+        ZStack(alignment: .bottomTrailing) {
+            Image(systemName: icon)
+                .font(.system(size: 52, weight: .light))
+                .foregroundStyle(tint.opacity(0.06))
+                .offset(x: 8, y: 10)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .padding(7)
+                    .background(tint.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                Text(value)
+                    .font(.system(size: 19, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.primary)
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .background(settings.visualTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: MimiTheme.cardCorner, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: MimiTheme.cardCorner).stroke(MimiTheme.cardBorder, lineWidth: 1))
+        .shadow(color: MimiTheme.cardShadow, radius: 12, x: 0, y: 6)
+    }
+
     private var neuralCoreHero: some View {
-        let accent = settings.visualTheme.accentColor
         let confirmedCount = db.aiMemories.filter(\.userConfirmed).count
         let pendingCount = db.aiMemories.filter { !$0.userConfirmed }.count
 
@@ -192,27 +228,26 @@ struct AILifeView: View {
             RoundedRectangle(cornerRadius: MimiTheme.heroCorner, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color.black.opacity(0.88), accent.opacity(0.65)],
+                        colors: [Color(red: 22/255, green: 59/255, blue: 45/255), Color(red: 44/255, green: 94/255, blue: 74/255)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
-                .frame(height: 220)
+                .frame(height: 210)
 
-            // Animated SwiftUI Orbital Rings
+            // Soft Breathing Glow Layers
             ZStack {
                 Circle()
-                    .stroke(accent.opacity(0.35), lineWidth: 1.5)
-                    .frame(width: pulse ? 156 : 132, height: pulse ? 156 : 132)
+                    .fill(RadialGradient(colors: [Color.white.opacity(0.24), .clear], center: .center, startRadius: 8, endRadius: pulse ? 90 : 72))
+                    .frame(width: 180, height: 180)
                 Circle()
-                    .stroke(Color.white.opacity(0.20), style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
-                    .frame(width: pulse ? 196 : 176, height: pulse ? 196 : 176)
-                    .rotationEffect(.degrees(pulse ? 30 : 0))
+                    .fill(Color.white.opacity(0.12))
+                    .frame(width: pulse ? 104 : 88, height: pulse ? 104 : 88)
                 Circle()
-                    .fill(accent.opacity(0.25))
-                    .frame(width: 74, height: 74)
-                Image(systemName: "brain.head.profile")
-                    .font(.system(size: 32, weight: .light))
+                    .fill(Color.white.opacity(0.18))
+                    .frame(width: 64, height: 64)
+                Image(systemName: "sparkles")
+                    .font(.system(size: 28, weight: .medium))
                     .foregroundStyle(.white)
             }
             .onAppear {
@@ -224,21 +259,41 @@ struct AILifeView: View {
 
             VStack {
                 HStack {
-                    MimiStatusPill(text: ai.isCloudConfigured ? "模型：\(ai.modelID)" : "本地离线检索", isPositive: ai.isCloudConfigured)
-                    Spacer()
                     Text("已确认记忆 \(confirmedCount)")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    // Frosted Glass Model Pill in Top-Right
+                    Menu {
+                        Button("DeepSeek Chat") { ai.modelID = "deepseek-chat" }
+                        Button("DeepSeek Reasoner") { ai.modelID = "deepseek-reasoner" }
+                        Button("本地 Ollama") { ai.modelID = "qwen2.5:7b" }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle().fill(ai.isCloudConfigured ? Color.green : MimiTheme.warmAmber).frame(width: 6, height: 6)
+                            Text(ai.isCloudConfigured ? "\(ai.modelID) ▾" : "离线检索 ▾")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Capsule())
+                    }
                 }
                 Spacer()
                 HStack {
                     Text("记录 \(db.records.count) · 待确认 \(pendingCount) · 问答 \(db.qaSessions.count)")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.black.opacity(0.28))
+                        .clipShape(Capsule())
                     Spacer()
                 }
             }
-            .padding(18)
+            .padding(16)
         }
     }
 }
