@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-ipa:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     outputs:
       code_failed: ${{ steps.mark_code_failure.outputs.code_failed }}
 
@@ -92,7 +92,7 @@ jobs:
 
   retry-on-infra-failure:
     needs: build-ipa
-    if: ${{ !cancelled() && (failure() || needs.build-ipa.result == 'cancelled') && needs.build-ipa.outputs.code_failed != 'true' && fromJSON(inputs.retry_count || '0') < 5 }}
+    if: ${{ always() && needs.build-ipa.result != 'success' && needs.build-ipa.outputs.code_failed != 'true' && fromJSON(inputs.retry_count || '0') < 5 }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

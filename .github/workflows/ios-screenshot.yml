@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   screenshot:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     outputs:
       code_failed: ${{ steps.mark_code_failure.outputs.code_failed }}
 
@@ -93,7 +93,7 @@ jobs:
 
   retry-on-infra-failure:
     needs: screenshot
-    if: ${{ !cancelled() && (failure() || needs.screenshot.result == 'cancelled') && needs.screenshot.outputs.code_failed != 'true' && fromJSON(inputs.retry_count || '0') < 5 }}
+    if: ${{ always() && needs.screenshot.result != 'success' && needs.screenshot.outputs.code_failed != 'true' && fromJSON(inputs.retry_count || '0') < 5 }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
