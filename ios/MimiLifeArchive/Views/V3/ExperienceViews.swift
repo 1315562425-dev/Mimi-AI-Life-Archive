@@ -405,28 +405,47 @@ struct DigitalExhibitionView: View {
     }
 }
 
-// MARK: - 沉浸式照片/视频全屏浏览器
-struct FullscreenMediaViewer: View {
-    let asset: MediaAsset
+// MARK: - 沉浸式照片/视频全屏连续浏览器 (支持左右滑动与缩放)
+struct FullscreenMediaGalleryViewer: View {
+    let assets: [MediaAsset]
+    @State var currentIndex: Int
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1.0
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            if asset.mediaType == "video" {
-                VideoPlayer(player: AVPlayer(url: URL(fileURLWithPath: asset.localPath)))
-            } else if let img = UIImage(contentsOfFile: asset.localPath) {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFit()
-                    .scaleEffect(scale)
-                    .gesture(
-                        MagnificationGesture()
-                            .onChanged { v in scale = max(1.0, min(v, 4.0)) }
-                            .onEnded { _ in withAnimation(.spring()) { scale = 1.0 } }
-                    )
+            TabView(selection: $currentIndex) {
+                ForEach(Array(assets.enumerated()), id: \.element.id) { idx, asset in
+                    ZStack(alignment: .bottomLeading) {
+                        if asset.mediaType == "video" {
+                            VideoPlayer(player: AVPlayer(url: URL(fileURLWithPath: asset.localPath)))
+                        } else if let img = UIImage(contentsOfFile: asset.localPath) {
+                            Image(uiImage: img)
+                                .resizable()
+                                .scaledToFit()
+                                .scaleEffect(scale)
+                                .gesture(
+                                    MagnificationGesture()
+                                        .onChanged { v in scale = max(1.0, min(v, 4.0)) }
+                                        .onEnded { _ in withAnimation(.spring()) { scale = 1.0 } }
+                                )
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(asset.fileName).font(.subheadline.bold()).foregroundStyle(.white)
+                            Text("\(String(asset.createdAt.prefix(16)).replacingOccurrences(of: "T", with: " ")) · \(asset.fileSize / 1024) KB")
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.75))
+                        }
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(LinearGradient(colors: [.clear, Color.black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                    }
+                    .tag(idx)
+                }
             }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+
             Button {
                 dismiss()
             } label: {
@@ -436,5 +455,12 @@ struct FullscreenMediaViewer: View {
                     .padding(20)
             }
         }
+    }
+}
+
+struct FullscreenMediaViewer: View {
+    let asset: MediaAsset
+    var body: some View {
+        FullscreenMediaGalleryViewer(assets: [asset], currentIndex: 0)
     }
 }

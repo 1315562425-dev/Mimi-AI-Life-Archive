@@ -1,22 +1,22 @@
 import SwiftUI
 
-// MARK: - 1. MimiTheme
+// MARK: - 1. MimiTheme (Dynamic 4-Theme Engine)
 enum MimiTheme {
-    static let accent = Color(red: 0.12, green: 0.37, blue: 0.30)
-    static let accentLight = Color(red: 0.22, green: 0.56, blue: 0.46)
-    static let accentSoft = Color(red: 0.12, green: 0.37, blue: 0.30).opacity(0.12)
-    static let warmAmber = Color(red: 0.82, green: 0.49, blue: 0.12)
-    static let cobalt = Color(red: 0.18, green: 0.42, blue: 0.72)
+    @MainActor static var current: MimiVisualTheme { SettingsStore.shared.visualTheme }
+    @MainActor static var accent: Color { current.accentColor }
+    @MainActor static var accentSoft: Color { current.accentColor.opacity(0.14) }
+    @MainActor static var pageBackground: Color { current.pageBackground }
+    @MainActor static var cardBackground: Color { current.cardBackground }
+    @MainActor static var elevatedSurface: Color { current.elevatedSurface }
 
-    static let cardBackground = Color(uiColor: .secondarySystemGroupedBackground)
-    static let elevatedSurface = Color(uiColor: .tertiarySystemGroupedBackground)
-    static let pageBackground = Color(uiColor: .systemGroupedBackground)
+    static let warmAmber = Color(red: 0.84, green: 0.51, blue: 0.14)
+    static let cobalt = Color(red: 0.20, green: 0.46, blue: 0.80)
 
-    static let heroCorner: CGFloat = 22
+    static let heroCorner: CGFloat = 24
     static let cardCorner: CGFloat = 18
     static let tileCorner: CGFloat = 14
     static let spacing: CGFloat = 16
-    static let sectionSpacing: CGFloat = 22
+    static let sectionSpacing: CGFloat = 24
 }
 
 // MARK: - Button Press Feedback
@@ -35,6 +35,7 @@ enum MimiCardStyle {
 }
 
 struct MimiCard<Content: View>: View {
+    @ObservedObject private var settings = SettingsStore.shared
     var style: MimiCardStyle = .standard
     var padding: CGFloat = 18
     let content: Content
@@ -53,7 +54,7 @@ struct MimiCard<Content: View>: View {
             .clipShape(RoundedRectangle(cornerRadius: MimiTheme.cardCorner, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: MimiTheme.cardCorner, style: .continuous)
-                    .stroke(Color.primary.opacity(0.05), lineWidth: 0.5)
+                    .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
             )
             .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 4)
     }
@@ -62,9 +63,9 @@ struct MimiCard<Content: View>: View {
     private var backgroundView: some View {
         switch style {
         case .standard:
-            MimiTheme.cardBackground
+            settings.visualTheme.cardBackground
         case .tinted:
-            MimiTheme.accentSoft
+            settings.visualTheme.accentColor.opacity(0.12)
         case .glass:
             Rectangle().fill(.ultraThinMaterial)
         }
@@ -77,6 +78,7 @@ enum MimiButtonVariant {
 }
 
 struct MimiButton: View {
+    @ObservedObject private var settings = SettingsStore.shared
     let title: String
     var systemImage: String? = nil
     var variant: MimiButtonVariant = .primary
@@ -107,8 +109,8 @@ struct MimiButton: View {
 
     private var bgColor: Color {
         switch variant {
-        case .primary: return MimiTheme.accent
-        case .secondary: return MimiTheme.accentSoft
+        case .primary: return settings.visualTheme.accentColor
+        case .secondary: return settings.visualTheme.accentColor.opacity(0.14)
         case .ghost: return .clear
         }
     }
@@ -116,14 +118,14 @@ struct MimiButton: View {
     private var fgColor: Color {
         switch variant {
         case .primary: return .white
-        case .secondary: return MimiTheme.accent
-        case .ghost: return MimiTheme.accent
+        case .secondary, .ghost: return settings.visualTheme.accentColor
         }
     }
 }
 
 // MARK: - 4. MimiSectionHeader
 struct MimiSectionHeader: View {
+    @ObservedObject private var settings = SettingsStore.shared
     let title: String
     var subtitle: String? = nil
     var systemImage: String? = nil
@@ -137,7 +139,7 @@ struct MimiSectionHeader: View {
                     if let systemImage {
                         Image(systemName: systemImage)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(MimiTheme.accent)
+                            .foregroundStyle(settings.visualTheme.accentColor)
                     }
                     Text(title)
                         .font(.title3.bold())
@@ -157,7 +159,7 @@ struct MimiSectionHeader: View {
                             .font(.caption2.weight(.bold))
                     }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(MimiTheme.accent)
+                    .foregroundStyle(settings.visualTheme.accentColor)
                 }
                 .buttonStyle(MimiPressStyle())
             }
@@ -174,18 +176,20 @@ struct MimiTabItem: Identifiable {
 }
 
 struct MimiTabBar: View {
+    @ObservedObject private var settings = SettingsStore.shared
     @Binding var selectedTab: Int
     @Namespace private var tabNamespace
 
     private let items: [MimiTabItem] = [
-        MimiTabItem(id: 0, title: "首页", icon: "house", activeIcon: "house.fill"),
-        MimiTabItem(id: 1, title: "记录", icon: "square.and.pencil", activeIcon: "square.and.pencil"),
+        MimiTabItem(id: 0, title: "首页", icon: "book.pages", activeIcon: "book.pages.fill"),
+        MimiTabItem(id: 1, title: "记录", icon: "photo.on.rectangle", activeIcon: "photo.on.rectangle.angled"),
         MimiTabItem(id: 2, title: "AI 人生", icon: "sparkles", activeIcon: "sparkles"),
-        MimiTabItem(id: 3, title: "数据", icon: "square.grid.2x2", activeIcon: "square.grid.2x2.fill"),
+        MimiTabItem(id: 3, title: "数据", icon: "building.columns", activeIcon: "building.columns.fill"),
         MimiTabItem(id: 4, title: "我的", icon: "person.crop.circle", activeIcon: "person.crop.circle.fill")
     ]
 
     var body: some View {
+        let accent = settings.visualTheme.accentColor
         HStack(spacing: 0) {
             ForEach(items) { item in
                 let active = selectedTab == item.id
@@ -198,17 +202,17 @@ struct MimiTabBar: View {
                         ZStack {
                             if active {
                                 Capsule()
-                                    .fill(MimiTheme.accentSoft)
+                                    .fill(accent.opacity(0.14))
                                     .frame(width: 44, height: 28)
                                     .matchedGeometryEffect(id: "ACTIVE_TAB_BG", in: tabNamespace)
                             }
                             Image(systemName: active ? item.activeIcon : item.icon)
                                 .font(.system(size: 17, weight: active ? .semibold : .regular))
-                                .foregroundStyle(active ? MimiTheme.accent : .secondary)
+                                .foregroundStyle(active ? accent : .secondary)
                         }
                         Text(item.title)
                             .font(.system(size: 10.5, weight: active ? .semibold : .medium))
-                            .foregroundStyle(active ? MimiTheme.accent : .secondary)
+                            .foregroundStyle(active ? accent : .secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
@@ -228,6 +232,7 @@ struct MimiTabBar: View {
 
 // MARK: - 6. MimiInput
 struct MimiInput: View {
+    @ObservedObject private var settings = SettingsStore.shared
     let placeholder: String
     @Binding var text: String
     var systemImage: String? = nil
@@ -250,13 +255,14 @@ struct MimiInput: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(MimiTheme.elevatedSurface)
+        .background(settings.visualTheme.elevatedSurface)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
 // MARK: - 7. MimiEmptyState
 struct MimiEmptyState: View {
+    @ObservedObject private var settings = SettingsStore.shared
     let systemImage: String
     let title: String
     let subtitle: String
@@ -264,12 +270,13 @@ struct MimiEmptyState: View {
     var action: (() -> Void)? = nil
 
     var body: some View {
+        let accent = settings.visualTheme.accentColor
         VStack(spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: 38, weight: .light))
-                .foregroundStyle(MimiTheme.accent.opacity(0.8))
+                .foregroundStyle(accent.opacity(0.85))
                 .padding(14)
-                .background(MimiTheme.accentSoft)
+                .background(accent.opacity(0.12))
                 .clipShape(Circle())
             Text(title)
                 .font(.headline)
@@ -291,11 +298,12 @@ struct MimiEmptyState: View {
 
 // MARK: - 8. MimiLoadingView
 struct MimiLoadingView: View {
+    @ObservedObject private var settings = SettingsStore.shared
     var message: String = "正在整理记忆..."
     var body: some View {
         HStack(spacing: 10) {
             ProgressView()
-                .tint(MimiTheme.accent)
+                .tint(settings.visualTheme.accentColor)
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -326,6 +334,7 @@ struct MimiStatusPill: View {
 
 // MARK: - Stat Tile Helper
 struct MimiStatTile: View {
+    @ObservedObject private var settings = SettingsStore.shared
     let title: String
     let value: String
     let systemImage: String
@@ -349,7 +358,7 @@ struct MimiStatTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MimiTheme.cardBackground)
+        .background(settings.visualTheme.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: MimiTheme.tileCorner, style: .continuous))
         .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 2)
     }

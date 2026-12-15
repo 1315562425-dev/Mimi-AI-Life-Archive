@@ -116,7 +116,8 @@ struct RecordsView: View {
                 composerSheet
             }
             .fullScreenCover(item: $fullscreenAsset) { asset in
-                FullscreenMediaViewer(asset: asset)
+                let idx = db.mediaAssets.firstIndex(where: { $0.id == asset.id }) ?? 0
+                FullscreenMediaGalleryViewer(assets: db.mediaAssets, currentIndex: idx)
             }
             .refreshable {
                 db.loadRecords()
@@ -126,77 +127,97 @@ struct RecordsView: View {
     }
 
     private var editorialTimeline: some View {
-        ScrollView(showsIndicators: false) {
+        let groupedByMonth = Dictionary(grouping: filtered) { String($0.occurredAt.prefix(7)) }
+        let sortedMonths = groupedByMonth.keys.sorted(by: >)
+
+        return ScrollView(showsIndicators: false) {
             if filtered.isEmpty {
-                MimiEmptyState(systemImage: "square.and.pencil", title: "暂无人生记录", subtitle: "轻触右下角「+」，留下此刻的想法、照片或语音。", actionTitle: "写一条") {
+                MimiEmptyState(systemImage: "square.and.pencil", title: "博物馆展厅暂无展品", subtitle: "轻触右下角「+」，留下此刻的想法、照片或语音。", actionTitle: "写一条") {
                     showComposer = true
                 }
                 .padding(.top, 40)
             } else {
-                LazyVStack(spacing: 14) {
-                    ForEach(filtered) { rec in
-                        NavigationLink {
-                            RecordDetailView(record: rec)
-                        } label: {
-                            HStack(alignment: .top, spacing: 14) {
-                                // Timeline spine & node
-                                VStack(spacing: 4) {
-                                    Circle()
-                                        .fill(MimiTheme.accent)
-                                        .frame(width: 10, height: 10)
-                                        .padding(.top, 6)
-                                    Rectangle()
-                                        .fill(MimiTheme.accent.opacity(0.2))
-                                        .frame(width: 2)
-                                }
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    ForEach(sortedMonths, id: \.self) { ym in
+                        // Year & Month Chapter Cover
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(ym.prefix(4))
+                                    .font(.caption.bold())
+                                    .foregroundStyle(MimiTheme.accent)
+                                Text("· \(ym.dropFirst(5))月 记忆长廊")
+                                    .font(.title3.bold().monospacedDigit())
+                                Spacer()
+                                Text("\(groupedByMonth[ym]?.count ?? 0) 篇")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.top, 4)
 
-                                MimiCard(padding: 16) {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        HStack {
-                                            Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(MimiTheme.accent)
-                                            Spacer()
-                                            if rec.isFavorite {
-                                                Image(systemName: "star.fill")
-                                                    .font(.caption)
-                                                    .foregroundStyle(MimiTheme.warmAmber)
-                                            }
-                                            Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
-                                                .font(.caption2)
-                                                .foregroundStyle(.tertiary)
+                            ForEach(groupedByMonth[ym] ?? []) { rec in
+                                NavigationLink {
+                                    RecordDetailView(record: rec)
+                                } label: {
+                                    HStack(alignment: .top, spacing: 14) {
+                                        VStack(spacing: 4) {
+                                            Circle()
+                                                .fill(MimiTheme.accent)
+                                                .frame(width: 9, height: 9)
+                                                .padding(.top, 6)
+                                            Rectangle()
+                                                .fill(MimiTheme.accent.opacity(0.18))
+                                                .frame(width: 2)
                                         }
 
-                                        if !rec.title.isEmpty {
-                                            Text(rec.title)
-                                                .font(.headline)
-                                                .foregroundStyle(.primary)
-                                        }
-                                        Text(rec.content)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(3)
-                                            .multilineTextAlignment(.leading)
+                                        MimiCard(padding: 16) {
+                                            VStack(alignment: .leading, spacing: 8) {
+                                                HStack {
+                                                    Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
+                                                        .font(.caption.weight(.semibold))
+                                                        .foregroundStyle(MimiTheme.accent)
+                                                    Spacer()
+                                                    if rec.isFavorite {
+                                                        Image(systemName: "star.fill")
+                                                            .font(.caption)
+                                                            .foregroundStyle(MimiTheme.warmAmber)
+                                                    }
+                                                    Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.tertiary)
+                                                }
 
-                                        HStack(spacing: 8) {
-                                            Text(rec.category)
-                                                .font(.caption2.weight(.medium))
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 3)
-                                                .background(MimiTheme.accentSoft)
-                                                .foregroundStyle(MimiTheme.accent)
-                                                .clipShape(Capsule())
-                                            if !rec.locationName.isEmpty {
-                                                Label(rec.locationName, systemImage: "mappin")
-                                                    .font(.caption2)
+                                                if !rec.title.isEmpty {
+                                                    Text(rec.title)
+                                                        .font(.headline)
+                                                        .foregroundStyle(.primary)
+                                                }
+                                                Text(rec.content)
+                                                    .font(.subheadline)
                                                     .foregroundStyle(.secondary)
+                                                    .lineLimit(3)
+                                                    .multilineTextAlignment(.leading)
+
+                                                HStack(spacing: 8) {
+                                                    Text(rec.category)
+                                                        .font(.caption2.weight(.medium))
+                                                        .padding(.horizontal, 8)
+                                                        .padding(.vertical, 3)
+                                                        .background(MimiTheme.accentSoft)
+                                                        .foregroundStyle(MimiTheme.accent)
+                                                        .clipShape(Capsule())
+                                                    if !rec.locationName.isEmpty {
+                                                        Label(rec.locationName, systemImage: "mappin")
+                                                            .font(.caption2)
+                                                            .foregroundStyle(.secondary)
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
+                                .buttonStyle(MimiPressStyle())
                             }
                         }
-                        .buttonStyle(MimiPressStyle())
                     }
                 }
                 .padding(.horizontal, 16)

@@ -4,14 +4,11 @@ import SwiftUI
 struct MimiLifeArchiveApp: App {
     @StateObject private var db = DatabaseManager.shared
     @StateObject private var security = SecurityManager.shared
-    @AppStorage("mimi_color_scheme") private var colorSchemePref: String = "system"
+    @StateObject private var settings = SettingsStore.shared
 
     var resolvedScheme: ColorScheme? {
-        switch colorSchemePref {
-        case "light": return .light
-        case "dark": return .dark
-        default: return nil
-        }
+        if settings.followSystemAppearance { return nil }
+        return settings.visualTheme.preferredScheme
     }
 
     var body: some Scene {
@@ -25,6 +22,7 @@ struct MimiLifeArchiveApp: App {
             }
             .environmentObject(db)
             .environmentObject(security)
+            .environmentObject(settings)
             .preferredColorScheme(resolvedScheme)
             .onAppear {
                 if security.faceIDEnabled {
@@ -38,7 +36,8 @@ struct MimiLifeArchiveApp: App {
 }
 
 struct MainTabView: View {
-    @State private var selectedTab = 0
+    @EnvironmentObject var settings: SettingsStore
+    @State private var selectedTab: Int = SettingsStore.shared.defaultTab
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +47,7 @@ struct MainTabView: View {
                 case 1: RecordsView()
                 case 2: AILifeView()
                 case 3: DataCentersView()
-                default: MeView()
+                default: MeView(selectedTab: $selectedTab)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,22 +55,24 @@ struct MainTabView: View {
 
             MimiTabBar(selectedTab: $selectedTab)
         }
+        .background(settings.visualTheme.pageBackground.ignoresSafeArea())
         .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 }
 
 struct LockScreenView: View {
     @EnvironmentObject var security: SecurityManager
+    @EnvironmentObject var settings: SettingsStore
 
     var body: some View {
         ZStack {
-            MimiTheme.pageBackground.ignoresSafeArea()
+            settings.visualTheme.pageBackground.ignoresSafeArea()
             VStack(spacing: 24) {
                 Image(systemName: "faceid")
                     .font(.system(size: 60, weight: .ultraLight))
-                    .foregroundStyle(MimiTheme.accent)
+                    .foregroundStyle(settings.visualTheme.accentColor)
                     .padding(24)
-                    .background(MimiTheme.accentSoft)
+                    .background(settings.visualTheme.accentColor.opacity(0.12))
                     .clipShape(Circle())
                 VStack(spacing: 6) {
                     Text("咪咪 AI 人生档案")

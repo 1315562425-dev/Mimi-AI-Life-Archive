@@ -2,142 +2,138 @@ import SwiftUI
 
 struct AILifeView: View {
     @EnvironmentObject var db: DatabaseManager
+    @EnvironmentObject var settings: SettingsStore
     @StateObject private var ai = AIService.shared
 
-    @State private var question = ""
-    @State private var isAsking = false
+    @State private var showFullChat = false
+    @State private var initialPrompt = ""
     @State private var selectedPeriod = "每日"
     @State private var periodSummary = ""
     @State private var generatingSummary = false
-    @State private var showModelSettings = false
+    @State private var pulse = false
 
     private let quickPrompts = [
         "我去年今天做了什么？",
-        "我最近身体有什么变化？",
-        "总结我最近经常做的事",
-        "我过去有哪些重要决定？"
+        "我最近身体发生了什么变化？",
+        "我和家人去过哪里？",
+        "帮我整理今年的人生变化",
+        "我最近经常做什么事情？"
     ]
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: MimiTheme.sectionSpacing) {
-                        // AI Hero Header
-                        MimiCard(style: .tinted) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "sparkles")
-                                            .font(.title3.weight(.semibold))
-                                            .foregroundStyle(MimiTheme.accent)
-                                        Text("私人 AI 人生大脑")
-                                            .font(.title3.bold())
-                                    }
-                                    Spacer()
-                                    MimiStatusPill(text: ai.isCloudConfigured ? ai.modelID : "本地离线检索", isPositive: ai.isCloudConfigured)
-                                }
-                                Text("基于你本地 SQLite 真实记录进行检索与推理，严格区分客观事实与 AI 推测。")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: MimiTheme.sectionSpacing) {
+                    // 1. Animated Neural Core Hero
+                    neuralCoreHero
 
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 8) {
-                                        ForEach(quickPrompts, id: \.self) { prompt in
-                                            Button {
-                                                question = prompt
-                                            } label: {
-                                                Text(prompt)
-                                                    .font(.caption.weight(.medium))
-                                                    .padding(.horizontal, 11)
-                                                    .padding(.vertical, 6)
-                                                    .background(MimiTheme.cardBackground)
-                                                    .foregroundStyle(.primary)
-                                                    .clipShape(Capsule())
-                                            }
-                                            .buttonStyle(MimiPressStyle())
-                                        }
+                    // 2. Natural Language Search & Fullscreen Chat Entry
+                    VStack(alignment: .leading, spacing: 12) {
+                        Button {
+                            initialPrompt = ""
+                            showFullChat = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "magnifyingglass")
+                                    .foregroundStyle(settings.visualTheme.accentColor)
+                                Text("向 AI 人生大脑提问或检索记忆...")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Image(systemName: "arrow.up.right.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(settings.visualTheme.accentColor)
+                            }
+                            .padding(16)
+                            .background(settings.visualTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 4)
+                        }
+                        .buttonStyle(MimiPressStyle())
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(quickPrompts, id: \.self) { p in
+                                    Button {
+                                        initialPrompt = p
+                                        showFullChat = true
+                                    } label: {
+                                        Text(p)
+                                            .font(.caption.weight(.medium))
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 7)
+                                            .background(settings.visualTheme.cardBackground)
+                                            .foregroundStyle(.primary)
+                                            .clipShape(Capsule())
                                     }
+                                    .buttonStyle(MimiPressStyle())
                                 }
                             }
                         }
+                    }
 
-                        // 3.0 AI Brain Deep Modules
-                        VStack(alignment: .leading, spacing: 12) {
-                            MimiSectionHeader(title: "深度记忆探索", systemImage: "cpu")
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                                NavigationLink { RelationshipGraphView() } label: {
-                                    MimiStatTile(title: "关系网络", value: "\(db.people.count) 节点", systemImage: "point.3.connected.trianglepath.dotted", tint: .pink)
-                                }.buttonStyle(MimiPressStyle())
-                                NavigationLink { LifeTrendsView() } label: {
-                                    MimiStatTile(title: "变化分析", value: "\(db.records.count) 样本", systemImage: "chart.xyaxis.line", tint: MimiTheme.cobalt)
-                                }.buttonStyle(MimiPressStyle())
-                            }
-                            NavigationLink { DocumentaryStudioView() } label: {
-                                MimiCard(padding: 14) {
-                                    HStack {
-                                        Label("AI 人生纪录片工坊", systemImage: "film.stack")
-                                            .font(.headline)
-                                            .foregroundStyle(MimiTheme.accent)
-                                        Spacer()
-                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                                    }
-                                }
+                    // 3. Memory Exploration Center
+                    VStack(alignment: .leading, spacing: 12) {
+                        MimiSectionHeader(title: "记忆探索中心", systemImage: "point.3.connected.trianglepath.dotted")
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            NavigationLink { RelationshipGraphView() } label: {
+                                MimiStatTile(title: "人生关系网络", value: "\(db.people.count) 人物", systemImage: "point.3.connected.trianglepath.dotted", tint: .pink)
+                            }.buttonStyle(MimiPressStyle())
+                            NavigationLink { LifeTrendsView() } label: {
+                                MimiStatTile(title: "人生变化分析", value: "\(db.records.count) 记录", systemImage: "chart.xyaxis.line", tint: MimiTheme.cobalt)
                             }.buttonStyle(MimiPressStyle())
                         }
+                    }
 
-                        // Chat Bubbles
-                        VStack(alignment: .leading, spacing: 12) {
-                            MimiSectionHeader(title: "人生问答对话", systemImage: "bubble.left.and.bubble.right.fill")
-                            if isAsking {
-                                MimiLoadingView(message: "正在检索真实档案并思考...")
+                    // 4. Pending Memories Confirmation
+                    VStack(alignment: .leading, spacing: 12) {
+                        let pendingCount = db.aiMemories.filter { !$0.userConfirmed }.count
+                        MimiSectionHeader(title: "长期记忆管理 (\(pendingCount) 待确认)", systemImage: "tray.full.fill", actionTitle: "智能提取") {
+                            Task { await ai.extractCandidateMemories(db: db) }
+                        }
+                        if db.aiMemories.isEmpty {
+                            MimiCard {
+                                Text("点击「智能提取」从近期真实记录中沉淀人物、地点与习惯记忆。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-                            if db.qaSessions.isEmpty {
-                                MimiCard {
-                                    MimiEmptyState(systemImage: "brain.head.profile", title: "向你的人生档案提问", subtitle: "试试点击上方推荐问题，或在底部输入框自由提问。")
-                                }
-                            } else {
-                                ForEach(db.qaSessions) { session in
-                                    VStack(spacing: 10) {
-                                        // User bubble
-                                        HStack {
-                                            Spacer(minLength: 48)
-                                            Text(session.question)
-                                                .font(.subheadline)
-                                                .padding(.horizontal, 14)
-                                                .padding(.vertical, 10)
-                                                .background(MimiTheme.accent)
-                                                .foregroundStyle(.white)
-                                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        }
-
-                                        // AI bubble
-                                        HStack {
-                                            MimiCard(padding: 14) {
-                                                VStack(alignment: .leading, spacing: 8) {
-                                                    Text(session.answer)
-                                                        .font(.subheadline)
-                                                        .lineSpacing(4)
+                        } else {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(db.aiMemories) { mem in
+                                        MimiCard(padding: 16) {
+                                            VStack(alignment: .leading, spacing: 8) {
+                                                HStack {
+                                                    Text(mem.memoryType.uppercased()).font(.caption2.bold()).foregroundStyle(settings.visualTheme.accentColor)
+                                                    Spacer()
+                                                    MimiStatusPill(text: mem.userConfirmed ? "已确认" : "待确认", isPositive: mem.userConfirmed)
+                                                }
+                                                Text(mem.title).font(.headline).lineLimit(1)
+                                                Text(mem.content).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                                                Spacer(minLength: 4)
+                                                if !mem.userConfirmed {
                                                     HStack {
-                                                        Label(session.modelName, systemImage: "cpu")
+                                                        Button("确认入档") { db.confirmAIMemory(id: mem.id) }
+                                                            .font(.caption.bold()).foregroundStyle(settings.visualTheme.accentColor)
                                                         Spacer()
-                                                        Text(String(session.createdAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                                                        Button("忽略") { db.deleteAIMemory(id: mem.id) }
+                                                            .font(.caption).foregroundStyle(.secondary)
                                                     }
-                                                    .font(.caption2)
-                                                    .foregroundStyle(.tertiary)
                                                 }
                                             }
-                                            Spacer(minLength: 24)
                                         }
+                                        .frame(width: 240, height: 170)
                                     }
                                 }
                             }
                         }
+                    }
 
-                        // Period Summary Card
+                    // 5. Life Story Workshop
+                    VStack(alignment: .leading, spacing: 12) {
+                        MimiSectionHeader(title: "人生故事工坊", systemImage: "film.stack")
                         MimiCard {
                             VStack(alignment: .leading, spacing: 12) {
-                                MimiSectionHeader(title: "智能周期总结", systemImage: "calendar.badge.clock")
                                 Picker("周期", selection: $selectedPeriod) {
                                     Text("每日").tag("每日")
                                     Text("每周").tag("每周")
@@ -146,7 +142,7 @@ struct AILifeView: View {
                                 }
                                 .pickerStyle(.segmented)
 
-                                MimiButton(title: generatingSummary ? "正在整理..." : "生成\(selectedPeriod)总结", systemImage: "wand.and.stars", variant: .secondary, isDisabled: generatingSummary) {
+                                MimiButton(title: generatingSummary ? "正在整理..." : "生成\(selectedPeriod)生活故事", systemImage: "wand.and.stars", variant: .secondary, isDisabled: generatingSummary) {
                                     Task {
                                         generatingSummary = true
                                         periodSummary = await ai.generatePeriodSummary(period: selectedPeriod, db: db)
@@ -158,142 +154,224 @@ struct AILifeView: View {
                                     Text(periodSummary)
                                         .font(.subheadline)
                                         .lineSpacing(4)
-                                        .padding(12)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(MimiTheme.elevatedSurface)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
                                 }
                             }
                         }
 
-                        // Long-Term Memory Time Cards
-                        VStack(alignment: .leading, spacing: 12) {
-                            MimiSectionHeader(title: "长期记忆卡片", subtitle: "需你确认后写入永久记忆", systemImage: "tray.full.fill", actionTitle: "智能提取") {
-                                Task { await ai.extractCandidateMemories(db: db) }
-                            }
-
-                            if db.aiMemories.isEmpty {
-                                MimiCard {
-                                    MimiEmptyState(systemImage: "sparkles.rectangle.stack", title: "暂无长期记忆", subtitle: "点击右上角「智能提取」，从近期记录中沉淀重要人物、地点与经验。")
+                        NavigationLink { DocumentaryStudioView() } label: {
+                            MimiCard(padding: 16) {
+                                HStack {
+                                    Label("AI 人生纪录片工作室", systemImage: "film")
+                                        .font(.headline)
+                                        .foregroundStyle(settings.visualTheme.accentColor)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                                 }
-                            } else {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 12) {
-                                        ForEach(db.aiMemories) { mem in
-                                            MimiCard(padding: 16) {
-                                                VStack(alignment: .leading, spacing: 8) {
-                                                    HStack {
-                                                        Text(mem.memoryType.uppercased())
-                                                            .font(.caption2.bold())
-                                                            .foregroundStyle(MimiTheme.accent)
-                                                        Spacer()
-                                                        MimiStatusPill(text: mem.userConfirmed ? "已确认" : "待确认", isPositive: mem.userConfirmed)
-                                                    }
-                                                    Text(mem.title)
-                                                        .font(.headline)
-                                                        .lineLimit(1)
-                                                    Text(mem.content)
-                                                        .font(.caption)
-                                                        .foregroundStyle(.secondary)
-                                                        .lineLimit(3)
-                                                    Spacer(minLength: 4)
-                                                    if !mem.userConfirmed {
-                                                        HStack(spacing: 8) {
-                                                            Button("确认入档") {
-                                                                withAnimation(.spring()) { db.confirmAIMemory(id: mem.id) }
-                                                            }
-                                                            .font(.caption.weight(.semibold))
-                                                            .foregroundStyle(MimiTheme.accent)
-                                                            Spacer()
-                                                            Button("忽略") {
-                                                                withAnimation(.spring()) { db.deleteAIMemory(id: mem.id) }
-                                                            }
-                                                            .font(.caption)
-                                                            .foregroundStyle(.secondary)
-                                                        }
-                                                    }
+                            }
+                        }.buttonStyle(MimiPressStyle())
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
+            }
+            .background(settings.visualTheme.pageBackground)
+            .navigationTitle("AI 人生")
+            .fullScreenCover(isPresented: $showFullChat) {
+                AIChatFullScreenView(initialPrompt: initialPrompt)
+            }
+        }
+    }
+
+    private var neuralCoreHero: some View {
+        let accent = settings.visualTheme.accentColor
+        let confirmedCount = db.aiMemories.filter(\.userConfirmed).count
+        let pendingCount = db.aiMemories.filter { !$0.userConfirmed }.count
+
+        return ZStack {
+            RoundedRectangle(cornerRadius: MimiTheme.heroCorner, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.88), accent.opacity(0.65)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(height: 220)
+
+            // Animated SwiftUI Orbital Rings
+            ZStack {
+                Circle()
+                    .stroke(accent.opacity(0.35), lineWidth: 1.5)
+                    .frame(width: pulse ? 156 : 132, height: pulse ? 156 : 132)
+                Circle()
+                    .stroke(Color.white.opacity(0.20), style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
+                    .frame(width: pulse ? 196 : 176, height: pulse ? 196 : 176)
+                    .rotationEffect(.degrees(pulse ? 30 : 0))
+                Circle()
+                    .fill(accent.opacity(0.25))
+                    .frame(width: 74, height: 74)
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 32, weight: .light))
+                    .foregroundStyle(.white)
+            }
+            .onAppear {
+                guard settings.enableAnimations && !UIAccessibility.isReduceMotionEnabled else { return }
+                withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            }
+
+            VStack {
+                HStack {
+                    MimiStatusPill(text: ai.isCloudConfigured ? "模型：\(ai.modelID)" : "本地离线检索", isPositive: ai.isCloudConfigured)
+                    Spacer()
+                    Text("已确认记忆 \(confirmedCount)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                Spacer()
+                HStack {
+                    Text("记录 \(db.records.count) · 待确认 \(pendingCount) · 问答 \(db.qaSessions.count)")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Spacer()
+                }
+            }
+            .padding(18)
+        }
+    }
+}
+
+// MARK: - 独立全屏 AI 对话页面
+struct AIChatFullScreenView: View {
+    @EnvironmentObject var db: DatabaseManager
+    @EnvironmentObject var settings: SettingsStore
+    @StateObject private var ai = AIService.shared
+    @Environment(\.dismiss) private var dismiss
+
+    let initialPrompt: String
+    @State private var input = ""
+    @State private var isGenerating = false
+    @State private var currentTask: Task<Void, Never>?
+    @State private var showClearAlert = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 14) {
+                        if isGenerating {
+                            HStack {
+                                MimiLoadingView(message: "正在检索真实档案并生成回答...")
+                                Spacer()
+                                Button("停止生成") {
+                                    currentTask?.cancel()
+                                    isGenerating = false
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red)
+                            }
+                            .padding(.horizontal, 16)
+                        }
+
+                        if db.qaSessions.isEmpty {
+                            MimiEmptyState(systemImage: "sparkles", title: "独立 AI 对话空间", subtitle: "回答严格基于本地真实记录，区分客观事实与 AI 推测。")
+                        } else {
+                            ForEach(db.qaSessions) { session in
+                                VStack(spacing: 10) {
+                                    HStack {
+                                        Spacer(minLength: 48)
+                                        Text(session.question)
+                                            .font(.subheadline)
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 10)
+                                            .background(settings.visualTheme.accentColor)
+                                            .foregroundStyle(.white)
+                                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    }
+                                    MimiCard(padding: 14) {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(session.answer)
+                                                .font(.subheadline)
+                                                .lineSpacing(4)
+                                            HStack(spacing: 12) {
+                                                Label(session.modelName, systemImage: "cpu")
+                                                Spacer()
+                                                Button {
+                                                    UIPasteboard.general.string = session.answer
+                                                } label: {
+                                                    Label("复制", systemImage: "doc.on.doc")
+                                                }
+                                                Button {
+                                                    sendQuestion(session.question)
+                                                } label: {
+                                                    Label("重试", systemImage: "arrow.clockwise")
                                                 }
                                             }
-                                            .frame(width: 240, height: 170)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-                    .padding(.bottom, 20)
+                    .padding(16)
                 }
 
-                // Bottom Chat Input Bar
                 HStack(spacing: 10) {
-                    MimiInput(placeholder: "询问关于你人生档案的任何问题...", text: $question, systemImage: "magnifyingglass")
+                    MimiInput(placeholder: "输入你的问题...", text: $input, systemImage: "sparkles")
                     Button {
-                        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !q.isEmpty else { return }
-                        Task {
-                            isAsking = true
-                            question = ""
-                            await ai.askLifeQuestion(q, db: db)
-                            isAsking = false
-                        }
+                        sendQuestion(input)
                     } label: {
                         Image(systemName: "arrow.up")
                             .font(.headline)
                             .foregroundStyle(.white)
                             .frame(width: 40, height: 40)
-                            .background(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.gray.opacity(0.4) : MimiTheme.accent)
+                            .background(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.gray.opacity(0.4) : settings.visualTheme.accentColor)
                             .clipShape(Circle())
                     }
-                    .buttonStyle(MimiPressStyle())
-                    .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isAsking)
+                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isGenerating)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(14)
                 .background(.ultraThinMaterial)
-                .overlay(alignment: .top) { Divider().opacity(0.4) }
             }
-            .background(MimiTheme.pageBackground)
-            .navigationTitle("AI 人生")
+            .background(settings.visualTheme.pageBackground)
+            .navigationTitle("AI 人生对话")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("关闭") { dismiss() }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showModelSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
+                    Button("清空") { showClearAlert = true }
+                        .disabled(db.qaSessions.isEmpty)
                 }
             }
-            .sheet(isPresented: $showModelSettings) {
-                NavigationStack {
-                    Form {
-                        Section("模型连接状态") {
-                            HStack {
-                                Text("当前模式")
-                                Spacer()
-                                MimiStatusPill(text: ai.isCloudConfigured ? "云端/本地模型已配置" : "离线本地检索", isPositive: ai.isCloudConfigured)
-                            }
-                            if !ai.lastErrorLog.isEmpty {
-                                Text("最近日志：\(ai.lastErrorLog)").font(.caption).foregroundStyle(MimiTheme.warmAmber)
-                            }
-                        }
-                        Section("DeepSeek / 本地 Ollama 接口") {
-                            TextField("API Base URL", text: $ai.baseURL)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            TextField("模型 ID", text: $ai.modelID)
-                                .textInputAutocapitalization(.never)
-                            SecureField("API Key（留空则离线检索）", text: $ai.apiKey)
-                        }
-                    }
-                    .navigationTitle("AI 模型设置")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("完成") { showModelSettings = false }
-                        }
-                    }
+            .alert("确认清空对话历史？", isPresented: $showClearAlert) {
+                Button("取消", role: .cancel) {}
+                Button("清空", role: .destructive) {
+                    db.execSQL("DELETE FROM ai_qa_sessions")
+                    db.loadQA()
                 }
             }
+            .onAppear {
+                if !initialPrompt.isEmpty {
+                    input = initialPrompt
+                }
+            }
+        }
+    }
+
+    private func sendQuestion(_ text: String) {
+        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        input = ""
+        isGenerating = true
+        currentTask = Task {
+            await ai.askLifeQuestion(q, db: db)
+            isGenerating = false
         }
     }
 }
