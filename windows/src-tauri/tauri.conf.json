@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "咪咪 AI 人生档案",
+  "productName": "Mimi AI Life Archive",
   "version": "1.0.0",
   "identifier": "com.mimi.lifearchive",
   "build": {
