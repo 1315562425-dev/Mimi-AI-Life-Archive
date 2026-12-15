@@ -400,3 +400,116 @@ struct MimiStatTile: View {
         .shadow(color: MimiTheme.cardShadow, radius: 12, x: 0, y: 6)
     }
 }
+
+// MARK: - 10. SwipeToDeleteCard (WeChat-style Horizontal Swipe with Mutual Exclusion)
+struct SwipeToDeleteCard<Content: View>: View {
+    let id: String
+    @Binding var activeSwipeId: String?
+    var cornerRadius: CGFloat = MimiTheme.cardCorner
+    let onDeleteTap: () -> Void
+    let content: Content
+
+    @State private var dragOffset: CGFloat = 0
+    private let actionWidth: CGFloat = 84
+
+    init(
+        id: String,
+        activeSwipeId: Binding<String?>,
+        cornerRadius: CGFloat = MimiTheme.cardCorner,
+        onDeleteTap: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.id = id
+        self._activeSwipeId = activeSwipeId
+        self.cornerRadius = cornerRadius
+        self.onDeleteTap = onDeleteTap
+        self.content = content()
+    }
+
+    private var currentOffset: CGFloat {
+        let base: CGFloat = (activeSwipeId == id) ? -actionWidth : 0
+        let raw = base + dragOffset
+        return min(0, max(-actionWidth - 20, raw))
+    }
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            // Trailing Red Delete Action
+            Button {
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.impactOccurred()
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                    activeSwipeId = nil
+                }
+                onDeleteTap()
+            } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "trash.fill")
+                        .font(.subheadline.weight(.semibold))
+                    Text("删除")
+                        .font(.caption.weight(.bold))
+                }
+                .foregroundStyle(.white)
+                .frame(width: actionWidth - 6)
+                .frame(maxHeight: .infinity)
+                .background(Color.red)
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .opacity(currentOffset < -8 ? 1 : 0)
+
+            content
+                .offset(x: currentOffset)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 16, coordinateSpace: .local)
+                        .onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            if value.translation.width < 0 && activeSwipeId != id {
+                                activeSwipeId = nil
+                            }
+                            dragOffset = value.translation.width * 0.85
+                        }
+                        .onEnded { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else {
+                                dragOffset = 0
+                                return
+                            }
+                            let projected = (activeSwipeId == id ? -actionWidth : 0) + value.predictedEndTranslation.width
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                if projected < -actionWidth * 0.45 {
+                                    activeSwipeId = id
+                                } else {
+                                    if activeSwipeId == id { activeSwipeId = nil }
+                                }
+                                dragOffset = 0
+                            }
+                        }
+                )
+        }
+    }
+}
+
+extension View {
+    func mimiDeleteConfirmation(
+        isPresented: Binding<Bool>,
+        isPermanent: Bool = false,
+        onConfirm: @escaping () -> Void
+    ) -> some View {
+        self.confirmationDialog(
+            "确定删除这条记录吗？",
+            isPresented: isPresented,
+            titleVisibility: .visible
+        ) {
+            Button("确认删除", role: .destructive) {
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.impactOccurred()
+                withAnimation(.spring()) {
+                    onConfirm()
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(isPermanent ? "删除后该记录及关联的照片、语音将无法恢复" : "删除后将移入设置中心的回收站，30天内可恢复")
+        }
+    }
+}

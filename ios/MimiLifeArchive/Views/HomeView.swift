@@ -11,6 +11,9 @@ struct HomeView: View {
     @State private var quickContent = ""
     @State private var aiDailySummary = ""
     @State private var loadingAI = false
+    @State private var activeSwipeId: String? = nil
+    @State private var pendingDeleteId: String? = nil
+    @State private var showDeleteConfirm = false
 
     private var dateSubtitle: String {
         let f = DateFormatter()
@@ -141,47 +144,55 @@ struct HomeView: View {
                                 }
                             }
                         } else {
-                            VStack(alignment: .leading, spacing: 0) {
+                            VStack(alignment: .leading, spacing: 6) {
                                 ForEach(Array(db.records.prefix(4).enumerated()), id: \.element.id) { idx, rec in
-                                    NavigationLink {
-                                        RecordDetailView(record: rec)
-                                    } label: {
-                                        HStack(alignment: .top, spacing: 12) {
-                                            VStack(spacing: 4) {
-                                                Circle()
-                                                    .fill(settings.visualTheme.accentColor)
-                                                    .frame(width: 8, height: 8)
-                                                    .padding(.top, 5)
-                                                if idx < min(db.records.count, 4) - 1 {
-                                                    Rectangle()
-                                                        .fill(settings.visualTheme.accentColor.opacity(0.22))
-                                                        .frame(width: 1.5, height: 34)
-                                                }
-                                            }
-                                            Text(String(rec.occurredAt.dropFirst(11).prefix(5)))
-                                                .font(.caption.monospacedDigit().weight(.medium))
-                                                .foregroundStyle(.secondary)
-                                                .frame(width: 42, alignment: .leading)
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(rec.title.isEmpty ? rec.content : rec.title)
-                                                    .font(.subheadline.weight(.medium))
-                                                    .foregroundStyle(.primary)
-                                                    .lineLimit(1)
-                                                if idx == min(db.records.count, 4) - 1 && !db.mediaAssets.isEmpty {
-                                                    HStack(spacing: 8) {
-                                                        ForEach(db.mediaAssets.prefix(3)) { asset in
-                                                            MediaThumbView(asset: asset, width: 52, height: 52)
-                                                        }
+                                    SwipeToDeleteCard(id: rec.id, activeSwipeId: $activeSwipeId, cornerRadius: 12) {
+                                        pendingDeleteId = rec.id
+                                        showDeleteConfirm = true
+                                    } content: {
+                                        NavigationLink {
+                                            RecordDetailView(record: rec)
+                                        } label: {
+                                            HStack(alignment: .top, spacing: 12) {
+                                                VStack(spacing: 4) {
+                                                    Circle()
+                                                        .fill(settings.visualTheme.accentColor)
+                                                        .frame(width: 8, height: 8)
+                                                        .padding(.top, 5)
+                                                    if idx < min(db.records.count, 4) - 1 {
+                                                        Rectangle()
+                                                            .fill(settings.visualTheme.accentColor.opacity(0.22))
+                                                            .frame(width: 1.5, height: 30)
                                                     }
-                                                    .padding(.top, 4)
                                                 }
+                                                Text(String(rec.occurredAt.dropFirst(11).prefix(5)))
+                                                    .font(.caption.monospacedDigit().weight(.medium))
+                                                    .foregroundStyle(.secondary)
+                                                    .frame(width: 42, alignment: .leading)
+                                                VStack(alignment: .leading, spacing: 4) {
+                                                    Text(rec.title.isEmpty ? rec.content : rec.title)
+                                                        .font(.subheadline.weight(.medium))
+                                                        .foregroundStyle(.primary)
+                                                        .lineLimit(1)
+                                                    if idx == min(db.records.count, 4) - 1 && !db.mediaAssets.isEmpty {
+                                                        HStack(spacing: 8) {
+                                                            ForEach(db.mediaAssets.prefix(3)) { asset in
+                                                                MediaThumbView(asset: asset, width: 52, height: 52)
+                                                            }
+                                                        }
+                                                        .padding(.top, 4)
+                                                    }
+                                                }
+                                                Spacer()
                                             }
-                                            Spacer()
+                                            .padding(.vertical, 6)
+                                            .padding(.horizontal, 4)
+                                            .background(settings.visualTheme.pageBackground)
                                         }
-                                        .padding(.vertical, 4)
                                     }
                                 }
                             }
+                            .animation(.spring(), value: db.records.count)
                         }
                     }
 
@@ -255,6 +266,12 @@ struct HomeView: View {
             .navigationBarHidden(true)
             .sheet(isPresented: $showCoverPicker) { DailyCoverPickerSheet() }
             .sheet(isPresented: $showQuickRecord) { quickRecordSheet }
+            .mimiDeleteConfirmation(isPresented: $showDeleteConfirm, isPermanent: false) {
+                if let id = pendingDeleteId {
+                    db.softDeleteRecord(id: id)
+                    pendingDeleteId = nil
+                }
+            }
         }
     }
 

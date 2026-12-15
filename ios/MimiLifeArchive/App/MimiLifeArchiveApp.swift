@@ -30,6 +30,10 @@ struct MimiLifeArchiveApp: App {
                 } else {
                     security.isLocked = false
                 }
+                if ProcessInfo.processInfo.arguments.contains("--screenshot-swipe-demo") && db.records.isEmpty {
+                    db.addRecord(type: .text, title: "公园散步与午后阳光", content: "今天和家人一起去公园散步，记录下这段温暖时光。", location: "西湖公园", category: "日常", mood: "开心")
+                    db.addRecord(type: .text, title: "阅读与思考笔记", content: "整理了今年的目标清单与生活习惯。", location: "书房", category: "成长", mood: "平静")
+                }
             }
         }
     }

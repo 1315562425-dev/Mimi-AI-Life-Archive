@@ -425,6 +425,8 @@ struct SettingsGeneralView: View {
 struct SettingsStorageRecycleView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var confirmEmpty = false
+    @State private var pendingPermDeleteId: String? = nil
+    @State private var showPermDeleteConfirm = false
 
     private var dbSizeKB: Int64 {
         let size = (try? FileManager.default.attributesOfItem(atPath: db.dbURL.path)[.size] as? Int64) ?? 0
@@ -448,12 +450,25 @@ struct SettingsStorageRecycleView: View {
                 } else {
                     ForEach(db.deletedRecords) { rec in
                         HStack {
-                            Text(rec.title.isEmpty ? "无标题记录" : rec.title)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(rec.title.isEmpty ? "无标题记录" : rec.title)
+                                Text(String(rec.occurredAt.prefix(10))).font(.caption2).foregroundStyle(.secondary)
+                            }
                             Spacer()
-                            Button("恢复") { db.restoreRecord(id: rec.id) }
-                                .buttonStyle(.bordered)
-                            Button("彻底删除", role: .destructive) { db.permanentDeleteRecord(id: rec.id) }
-                                .font(.caption)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                pendingPermDeleteId = rec.id
+                                showPermDeleteConfirm = true
+                            } label: {
+                                Label("删除", systemImage: "trash.fill")
+                            }
+                            Button {
+                                db.restoreRecord(id: rec.id)
+                            } label: {
+                                Label("恢复", systemImage: "arrow.uturn.backward")
+                            }
+                            .tint(MimiTheme.forestGreen)
                         }
                     }
                     Button("清空回收站", role: .destructive) { confirmEmpty = true }
@@ -468,6 +483,12 @@ struct SettingsStorageRecycleView: View {
             }
         } message: {
             Text("此操作不可撤销，请确认不再需要这些记录。")
+        }
+        .mimiDeleteConfirmation(isPresented: $showPermDeleteConfirm, isPermanent: true) {
+            if let pid = pendingPermDeleteId {
+                db.permanentDeleteRecord(id: pid)
+                pendingPermDeleteId = nil
+            }
         }
     }
 }

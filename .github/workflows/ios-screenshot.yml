@@ -50,6 +50,10 @@ jobs:
             sleep 3
             xcrun simctl io "$UDID" screenshot "screenshots/tab_${tab}.png"
           done
+          xcrun simctl terminate "$UDID" com.mimi.lifearchive || true
+          xcrun simctl launch "$UDID" com.mimi.lifearchive --screenshot-tab 1 --screenshot-swipe-demo
+          sleep 3
+          xcrun simctl io "$UDID" screenshot "screenshots/swipe_records.png"
           ls -lh screenshots/
 
       - name: Upload All 5 Simulator Screenshots

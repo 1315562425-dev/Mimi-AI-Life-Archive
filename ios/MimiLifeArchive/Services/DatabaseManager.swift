@@ -332,8 +332,44 @@ final class DatabaseManager: ObservableObject {
     }
 
     func permanentDeleteRecord(id: String) {
-        execSQL("DELETE FROM records WHERE id = '\(esc(id))'")
-        loadRecords()
+        // 1. Delete associated local media files from sandbox
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT local_path FROM media_assets WHERE record_id = ?", -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                let path = colStr(stmt, 0)
+                if !path.isEmpty {
+                    try? FileManager.default.removeItem(atPath: path)
+                }
+            }
+        }
+        sqlite3_finalize(stmt)
+
+        // 2. Clean up SQLite rows
+        let safeId = esc(id)
+        execSQL("DELETE FROM media_assets WHERE record_id = '\(safeId)'")
+        execSQL("DELETE FROM ai_annotations WHERE target_id = '\(safeId)'")
+        execSQL("DELETE FROM record_versions WHERE record_id = '\(safeId)'")
+        execSQL("DELETE FROM records WHERE id = '\(safeId)'")
+
+        // 3. Immediately refresh all counts & lists
+        reloadAll()
+    }
+
+    func deleteMediaAsset(id: String) {
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT local_path FROM media_assets WHERE id = ? LIMIT 1", -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                let path = colStr(stmt, 0)
+                if !path.isEmpty {
+                    try? FileManager.default.removeItem(atPath: path)
+                }
+            }
+        }
+        sqlite3_finalize(stmt)
+        execSQL("DELETE FROM media_assets WHERE id = '\(esc(id))'")
+        loadMediaAssets()
     }
 
     // MARK: - 3.0 Time Capsules, Anniversaries, Exhibitions & Daily Cover

@@ -43,6 +43,11 @@ struct RecordsView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var fullscreenAsset: MediaAsset?
     @State private var mediaNotice = ""
+    @State private var activeSwipeId: String? = nil
+    @State private var pendingDeleteId: String? = nil
+    @State private var showDeleteConfirm = false
+    @State private var pendingMediaDeleteId: String? = nil
+    @State private var showMediaDeleteConfirm = false
     @State private var audioRecorder: AVAudioRecorder?
     @State private var isRecording = false
 
@@ -180,6 +185,23 @@ struct RecordsView: View {
                 db.loadRecords()
                 db.loadMediaAssets()
             }
+            .mimiDeleteConfirmation(isPresented: $showDeleteConfirm, isPermanent: false) {
+                if let id = pendingDeleteId {
+                    db.softDeleteRecord(id: id)
+                    pendingDeleteId = nil
+                }
+            }
+            .mimiDeleteConfirmation(isPresented: $showMediaDeleteConfirm, isPermanent: true) {
+                if let mid = pendingMediaDeleteId {
+                    db.deleteMediaAsset(id: mid)
+                    pendingMediaDeleteId = nil
+                }
+            }
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("--screenshot-swipe-demo") {
+                    activeSwipeId = db.records.first?.id
+                }
+            }
         }
     }
 
@@ -255,67 +277,72 @@ struct RecordsView: View {
                             .padding(.top, 4)
 
                             ForEach(groupedByMonth[ym] ?? []) { rec in
-                                NavigationLink {
-                                    RecordDetailView(record: rec)
-                                } label: {
-                                    HStack(alignment: .top, spacing: 14) {
-                                        VStack(spacing: 4) {
-                                            Circle()
-                                                .fill(MimiTheme.accent)
-                                                .frame(width: 9, height: 9)
-                                                .padding(.top, 6)
-                                            Rectangle()
-                                                .fill(MimiTheme.accent.opacity(0.18))
-                                                .frame(width: 2)
-                                        }
+                                SwipeToDeleteCard(id: rec.id, activeSwipeId: $activeSwipeId) {
+                                    pendingDeleteId = rec.id
+                                    showDeleteConfirm = true
+                                } content: {
+                                    NavigationLink {
+                                        RecordDetailView(record: rec)
+                                    } label: {
+                                        HStack(alignment: .top, spacing: 14) {
+                                            VStack(spacing: 4) {
+                                                Circle()
+                                                    .fill(MimiTheme.accent)
+                                                    .frame(width: 9, height: 9)
+                                                    .padding(.top, 6)
+                                                Rectangle()
+                                                    .fill(MimiTheme.accent.opacity(0.18))
+                                                    .frame(width: 2)
+                                            }
 
-                                        MimiCard(padding: 16) {
-                                            VStack(alignment: .leading, spacing: 8) {
-                                                HStack {
-                                                    Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
-                                                        .font(.caption.weight(.semibold))
-                                                        .foregroundStyle(MimiTheme.accent)
-                                                    Spacer()
-                                                    if rec.isFavorite {
-                                                        Image(systemName: "star.fill")
-                                                            .font(.caption)
-                                                            .foregroundStyle(MimiTheme.warmAmber)
-                                                    }
-                                                    Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.tertiary)
-                                                }
-
-                                                if !rec.title.isEmpty {
-                                                    Text(rec.title)
-                                                        .font(.headline)
-                                                        .foregroundStyle(.primary)
-                                                }
-                                                Text(rec.content)
-                                                    .font(.subheadline)
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(3)
-                                                    .multilineTextAlignment(.leading)
-
-                                                HStack(spacing: 8) {
-                                                    Text(rec.category)
-                                                        .font(.caption2.weight(.medium))
-                                                        .padding(.horizontal, 8)
-                                                        .padding(.vertical, 3)
-                                                        .background(MimiTheme.accentSoft)
-                                                        .foregroundStyle(MimiTheme.accent)
-                                                        .clipShape(Capsule())
-                                                    if !rec.locationName.isEmpty {
-                                                        Label(rec.locationName, systemImage: "mappin")
+                                            MimiCard(padding: 16) {
+                                                VStack(alignment: .leading, spacing: 8) {
+                                                    HStack {
+                                                        Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
+                                                            .font(.caption.weight(.semibold))
+                                                            .foregroundStyle(MimiTheme.accent)
+                                                        Spacer()
+                                                        if rec.isFavorite {
+                                                            Image(systemName: "star.fill")
+                                                                .font(.caption)
+                                                                .foregroundStyle(MimiTheme.warmAmber)
+                                                        }
+                                                        Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
                                                             .font(.caption2)
-                                                            .foregroundStyle(.secondary)
+                                                            .foregroundStyle(.tertiary)
+                                                    }
+
+                                                    if !rec.title.isEmpty {
+                                                        Text(rec.title)
+                                                            .font(.headline)
+                                                            .foregroundStyle(.primary)
+                                                    }
+                                                    Text(rec.content)
+                                                        .font(.subheadline)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(3)
+                                                        .multilineTextAlignment(.leading)
+
+                                                    HStack(spacing: 8) {
+                                                        Text(rec.category)
+                                                            .font(.caption2.weight(.medium))
+                                                            .padding(.horizontal, 8)
+                                                            .padding(.vertical, 3)
+                                                            .background(MimiTheme.accentSoft)
+                                                            .foregroundStyle(MimiTheme.accent)
+                                                            .clipShape(Capsule())
+                                                        if !rec.locationName.isEmpty {
+                                                            Label(rec.locationName, systemImage: "mappin")
+                                                                .font(.caption2)
+                                                                .foregroundStyle(.secondary)
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
+                                    .buttonStyle(MimiPressStyle())
                                 }
-                                .buttonStyle(MimiPressStyle())
                             }
                         }
                     }
@@ -377,6 +404,14 @@ struct RecordsView: View {
         .shadow(color: MimiTheme.cardShadow, radius: 10, x: 0, y: 4)
         .onTapGesture {
             fullscreenAsset = asset
+        }
+        .contextMenu {
+            Button(role: .destructive) {
+                pendingMediaDeleteId = asset.id
+                showMediaDeleteConfirm = true
+            } label: {
+                Label("删除媒体", systemImage: "trash")
+            }
         }
     }
 
@@ -615,6 +650,7 @@ struct RecordDetailView: View {
     @State private var unlockError = ""
     @State private var annotations: [AIAnnotation] = []
     @State private var organizing = false
+    @State private var showDetailDeleteConfirm = false
 
     var body: some View {
         ScrollView {
@@ -754,6 +790,40 @@ struct RecordDetailView: View {
         .background(MimiTheme.pageBackground)
         .navigationTitle("记忆详情")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if !record.isPrivate {
+                        Button {
+                            editTitle = record.title
+                            editContent = record.content
+                            editLocation = record.locationName
+                            editCategory = record.category
+                            editMood = record.mood
+                            isEditing = true
+                        } label: {
+                            Label("编辑记录", systemImage: "pencil")
+                        }
+                    }
+                    Button {
+                        db.toggleFavorite(id: record.id, current: record.isFavorite)
+                    } label: {
+                        Label(record.isFavorite ? "取消收藏" : "加入收藏", systemImage: record.isFavorite ? "star.slash" : "star")
+                    }
+                    Button(role: .destructive) {
+                        showDetailDeleteConfirm = true
+                    } label: {
+                        Label("删除记录", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+        .mimiDeleteConfirmation(isPresented: $showDetailDeleteConfirm, isPermanent: false) {
+            db.softDeleteRecord(id: record.id)
+            dismiss()
+        }
         .onAppear {
             annotations = db.annotationsForRecord(id: record.id)
         }
