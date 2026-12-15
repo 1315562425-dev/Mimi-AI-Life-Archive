@@ -60,6 +60,17 @@ export class MimiDatabase {
         .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
         .run(2, '002_fts_and_indexes.sql', nowIso());
     }
+
+    if (!applied.has(3)) {
+      const v3Path = path.join(SCHEMA_DIR, '003_v3_museum_capsules.sql');
+      if (fs.existsSync(v3Path)) {
+        const sql3 = fs.readFileSync(v3Path, 'utf8');
+        this.db.exec(sql3);
+        this.db
+          .prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(3, '003_v3_museum_capsules.sql', nowIso());
+      }
+    }
   }
 
   ensureDefaults() {

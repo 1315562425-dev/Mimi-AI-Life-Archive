@@ -33,6 +33,7 @@ struct RecordsView: View {
     @State private var showCamera = false
     @State private var showDocPicker = false
     @State private var selectedPhoto: PhotosPickerItem?
+    @State private var fullscreenAsset: MediaAsset?
     @State private var mediaNotice = ""
     @State private var audioRecorder: AVAudioRecorder?
     @State private var isRecording = false
@@ -113,6 +114,13 @@ struct RecordsView: View {
             }
             .sheet(isPresented: $showComposer) {
                 composerSheet
+            }
+            .fullScreenCover(item: $fullscreenAsset) { asset in
+                FullscreenMediaViewer(asset: asset)
+            }
+            .refreshable {
+                db.loadRecords()
+                db.loadMediaAssets()
             }
         }
     }
@@ -244,6 +252,9 @@ struct RecordsView: View {
         .background(MimiTheme.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 3)
+        .onTapGesture {
+            fullscreenAsset = asset
+        }
     }
 
     private func waterfallTextCard(rec: LifeRecord) -> some View {

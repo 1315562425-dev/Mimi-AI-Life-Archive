@@ -7,6 +7,7 @@ struct HomeView: View {
 
     @State private var cardConfigs: [HomeCardConfig] = HomeView.loadCardConfigs()
     @State private var showCustomize = false
+    @State private var showCoverPicker = false
     @State private var showQuickRecord = false
     @State private var quickTitle = ""
     @State private var quickContent = ""
@@ -92,11 +93,15 @@ struct HomeView: View {
                 .padding(.bottom, 28)
             }
             .background(MimiTheme.pageBackground)
+            .refreshable { db.reloadAll() }
             .navigationBarHidden(true)
             .sheet(isPresented: $showCustomize) {
                 CustomizeHomeCardsSheet(configs: $cardConfigs) {
                     Self.saveCardConfigs(cardConfigs)
                 }
+            }
+            .sheet(isPresented: $showCoverPicker) {
+                DailyCoverPickerSheet()
             }
             .sheet(isPresented: $showQuickRecord) {
                 quickRecordSheet
@@ -105,11 +110,15 @@ struct HomeView: View {
     }
 
     private var heroVisualCard: some View {
+        let customPath = db.todayCover?.mediaPath ?? ""
+        let customImg = !customPath.isEmpty ? UIImage(contentsOfFile: customPath) : nil
         let featuredPhoto = db.mediaAssets.first { $0.mediaType == "photo" && UIImage(contentsOfFile: $0.localPath) != nil }
         let latestRecord = db.records.first { !$0.isPrivate }
+        let displayTitle = (db.todayCover?.customTitle.isEmpty == false ? db.todayCover!.customTitle : nil)
+            ?? (latestRecord?.title.isEmpty == false ? latestRecord!.title : "记录每一刻真实的生活")
 
         return ZStack(alignment: .bottomLeading) {
-            if let photo = featuredPhoto, let uiImg = UIImage(contentsOfFile: photo.localPath) {
+            if let uiImg = customImg ?? (featuredPhoto != nil ? UIImage(contentsOfFile: featuredPhoto!.localPath) : nil) {
                 Image(uiImage: uiImg)
                     .resizable()
                     .scaledToFill()
@@ -138,15 +147,24 @@ struct HomeView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: "bookmark.fill")
-                        .font(.caption2)
-                    Text(featuredPhoto != nil ? "今日精选记忆" : "个人数字人生档案")
-                        .font(.caption.weight(.semibold))
+                HStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bookmark.fill").font(.caption2)
+                        Text(customImg != nil || featuredPhoto != nil ? "今日精选封面" : "个人数字人生档案")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.85))
+                    Spacer()
+                    Button { showCoverPicker = true } label: {
+                        Image(systemName: "photo.badge.plus")
+                            .font(.caption)
+                            .padding(6)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
                 }
-                .foregroundStyle(.white.opacity(0.85))
 
-                Text(latestRecord?.title.isEmpty == false ? latestRecord!.title : "记录每一刻真实的生活")
+                Text(displayTitle)
                     .font(.title3.bold())
                     .foregroundStyle(.white)
                     .lineLimit(1)

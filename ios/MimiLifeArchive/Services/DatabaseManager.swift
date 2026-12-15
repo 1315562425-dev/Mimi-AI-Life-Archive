@@ -28,6 +28,10 @@ final class DatabaseManager: ObservableObject {
     @Published var insights: [ObserverInsight] = []
     @Published var mediaAssets: [MediaAsset] = []
     @Published var aiMemories: [AIMemoryItem] = []
+    @Published var timeCapsules: [TimeCapsuleItem] = []
+    @Published var anniversaries: [AnniversaryItem] = []
+    @Published var exhibitions: [DigitalExhibition] = []
+    @Published var todayCover: DailyCoverConfig?
     @Published var mediaCount: Int = 0
 
     var deviceId: String {
@@ -136,6 +140,26 @@ final class DatabaseManager: ObservableObject {
             id TEXT PRIMARY KEY, memory_type TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
             user_confirmed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS time_capsules (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL, media_path TEXT DEFAULT '',
+            open_date TEXT NOT NULL, is_private INTEGER NOT NULL DEFAULT 0, encrypted_payload TEXT,
+            is_opened INTEGER NOT NULL DEFAULT 0, opened_at TEXT, sync_version INTEGER NOT NULL DEFAULT 1,
+            device_id TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS anniversaries (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'custom',
+            date_mmdd TEXT NOT NULL, origin_year INTEGER, notes TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS digital_exhibitions (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT DEFAULT '', theme TEXT NOT NULL DEFAULT '成长',
+            cover_media_path TEXT DEFAULT '', item_ids_json TEXT NOT NULL DEFAULT '[]',
+            sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS daily_covers (
+            date_ymd TEXT PRIMARY KEY, media_path TEXT DEFAULT '', custom_title TEXT DEFAULT '',
+            hide_private INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+        );
         """)
     }
 
@@ -177,12 +201,26 @@ final class DatabaseManager: ObservableObject {
         loadButler()
         loadQA()
         loadAIMemories()
+        loadTimeCapsules()
+        loadAnniversaries()
+        loadExhibitions()
+        loadTodayCover()
     }
 
     func saveMediaAsset(mediaType: String, fileName: String, data: Data, localPath: String, recordId: String? = nil) {
+        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        // Deduplicate by SHA-256
+        var checkStmt: OpaquePointer?
+        var exists = false
+        if sqlite3_prepare_v2(db, "SELECT id FROM media_assets WHERE sha256 = ? LIMIT 1", -1, &checkStmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(checkStmt, 1, sha, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(checkStmt) == SQLITE_ROW { exists = true }
+        }
+        sqlite3_finalize(checkStmt)
+        if exists { return }
+
         let id = UUID().uuidString
         let now = Self.nowISO()
-        let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         let sql = "INSERT INTO media_assets (id, record_id, media_type, file_name, file_size, sha256, local_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
@@ -296,6 +334,154 @@ final class DatabaseManager: ObservableObject {
     func permanentDeleteRecord(id: String) {
         execSQL("DELETE FROM records WHERE id = '\(esc(id))'")
         loadRecords()
+    }
+
+    // MARK: - 3.0 Time Capsules, Anniversaries, Exhibitions & Daily Cover
+    func addTimeCapsule(title: String, content: String, mediaPath: String = "", openDate: String, isPrivate: Bool = false) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        let sql = "INSERT INTO time_capsules (id, title, content, media_path, open_date, is_private, is_opened, sync_version, device_id, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, content, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, mediaPath, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, openDate, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 6, isPrivate ? 1 : 0)
+            sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 8, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadTimeCapsules()
+    }
+
+    func openTimeCapsule(id: String) {
+        let now = Self.nowISO()
+        execSQL("UPDATE time_capsules SET is_opened = 1, opened_at = '\(now)' WHERE id = '\(esc(id))'")
+        loadTimeCapsules()
+    }
+
+    func loadTimeCapsules() {
+        var list: [TimeCapsuleItem] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, title, content, media_path, open_date, is_private, is_opened, opened_at, created_at FROM time_capsules ORDER BY open_date ASC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(TimeCapsuleItem(
+                    id: colStr(stmt, 0), title: colStr(stmt, 1), content: colStr(stmt, 2),
+                    mediaPath: colStr(stmt, 3), openDate: colStr(stmt, 4),
+                    isPrivate: sqlite3_column_int(stmt, 5) == 1,
+                    isOpened: sqlite3_column_int(stmt, 6) == 1,
+                    openedAt: sqlite3_column_type(stmt, 7) == SQLITE_NULL ? nil : colStr(stmt, 7),
+                    createdAt: colStr(stmt, 8)
+                ))
+            }
+        }
+        sqlite3_finalize(stmt)
+        timeCapsules = list
+    }
+
+    func addAnniversary(title: String, category: String, dateMmdd: String, originYear: Int?, notes: String) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        let sql = "INSERT INTO anniversaries (id, title, category, date_mmdd, origin_year, notes, sync_version, device_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, dateMmdd, -1, SQLITE_TRANSIENT)
+            if let yr = originYear { sqlite3_bind_int(stmt, 5, Int32(yr)) } else { sqlite3_bind_null(stmt, 5) }
+            sqlite3_bind_text(stmt, 6, notes, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 8, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadAnniversaries()
+    }
+
+    func loadAnniversaries() {
+        var list: [AnniversaryItem] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, title, category, date_mmdd, origin_year, notes FROM anniversaries ORDER BY date_mmdd ASC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(AnniversaryItem(
+                    id: colStr(stmt, 0), title: colStr(stmt, 1), category: colStr(stmt, 2),
+                    dateMmdd: colStr(stmt, 3),
+                    originYear: sqlite3_column_type(stmt, 4) == SQLITE_NULL ? nil : Int(sqlite3_column_int(stmt, 4)),
+                    notes: colStr(stmt, 5)
+                ))
+            }
+        }
+        sqlite3_finalize(stmt)
+        anniversaries = list
+    }
+
+    func addExhibition(title: String, subtitle: String, theme: String, coverPath: String, itemIds: [String]) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        let idsJson = (try? String(data: JSONEncoder().encode(itemIds), encoding: .utf8)) ?? "[]"
+        let sql = "INSERT INTO digital_exhibitions (id, title, subtitle, theme, cover_media_path, item_ids_json, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, subtitle, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, theme, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, coverPath, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, idsJson, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 7, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadExhibitions()
+    }
+
+    func loadExhibitions() {
+        var list: [DigitalExhibition] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, title, subtitle, theme, cover_media_path, item_ids_json, created_at FROM digital_exhibitions ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(DigitalExhibition(
+                    id: colStr(stmt, 0), title: colStr(stmt, 1), subtitle: colStr(stmt, 2),
+                    theme: colStr(stmt, 3), coverMediaPath: colStr(stmt, 4),
+                    itemIdsJson: colStr(stmt, 5), createdAt: colStr(stmt, 6)
+                ))
+            }
+        }
+        sqlite3_finalize(stmt)
+        exhibitions = list
+    }
+
+    func saveTodayCover(mediaPath: String, customTitle: String, hidePrivate: Bool = true) {
+        let today = String(Self.nowISO().prefix(10)); let now = Self.nowISO()
+        let sql = "INSERT INTO daily_covers (date_ymd, media_path, custom_title, hide_private, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(date_ymd) DO UPDATE SET media_path = excluded.media_path, custom_title = excluded.custom_title, hide_private = excluded.hide_private"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, today, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, mediaPath, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, customTitle, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 4, hidePrivate ? 1 : 0)
+            sqlite3_bind_text(stmt, 5, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadTodayCover()
+    }
+
+    func loadTodayCover() {
+        let today = String(Self.nowISO().prefix(10))
+        var stmt: OpaquePointer?
+        var cover: DailyCoverConfig? = nil
+        if sqlite3_prepare_v2(db, "SELECT date_ymd, media_path, custom_title, hide_private FROM daily_covers WHERE date_ymd = ?", -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, today, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(stmt) == SQLITE_ROW {
+                cover = DailyCoverConfig(dateYmd: colStr(stmt, 0), mediaPath: colStr(stmt, 1), customTitle: colStr(stmt, 2), hidePrivate: sqlite3_column_int(stmt, 3) == 1)
+            }
+        }
+        sqlite3_finalize(stmt)
+        todayCover = cover
     }
 
     // MARK: - Records CRUD

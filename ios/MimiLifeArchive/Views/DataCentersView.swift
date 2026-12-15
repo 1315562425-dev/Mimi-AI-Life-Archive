@@ -97,6 +97,38 @@ struct DataCentersView: View {
                     }
                     .buttonStyle(MimiPressStyle())
 
+                    // 3.0 Memory Universe & Life Experiences
+                    VStack(alignment: .leading, spacing: 12) {
+                        MimiSectionHeader(title: "时光与数字展厅", systemImage: "sparkles")
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            bentoNavTile(title: "人生时光机", count: "按年/月/日", icon: "clock.arrow.2.circlepath", tint: MimiTheme.accent) { LifeTimeMachineView() }
+                            bentoNavTile(title: "历史上的今天", count: "往年同日", icon: "sparkles", tint: MimiTheme.warmAmber) { OnThisDayView() }
+                            bentoNavTile(title: "时光对比", count: "1/3/5年", icon: "rectangle.split.2x1.fill", tint: MimiTheme.cobalt) { TimeComparisonView() }
+                            bentoNavTile(title: "未来时间胶囊", count: "\(db.timeCapsules.count) 封", icon: "hourglass", tint: .purple) { TimeCapsuleView() }
+                            bentoNavTile(title: "人生纪念日", count: "\(db.anniversaries.count) 个", icon: "gift.fill", tint: .pink) { AnniversariesView() }
+                            bentoNavTile(title: "记忆地图", count: "足迹回放", icon: "map.fill", tint: .teal) { MemoryMapView() }
+                            bentoNavTile(title: "年度颁奖", count: "年度故事", icon: "trophy.fill", tint: .orange) { AnnualAwardsView() }
+                            bentoNavTile(title: "照片电影", count: "MP4 导出", icon: "film.fill", tint: .red) { PhotoMovieView() }
+                        }
+                        NavigationLink {
+                            DigitalExhibitionView()
+                        } label: {
+                            MimiCard(padding: 14) {
+                                HStack {
+                                    Label("个人数字展厅", systemImage: "photo.artframe")
+                                        .font(.headline)
+                                        .foregroundStyle(MimiTheme.accent)
+                                    Spacer()
+                                    Text("\(db.exhibitions.count) 个专题")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                        .buttonStyle(MimiPressStyle())
+                    }
+
                     // Varied 2-Column Bento Grid for Life Centers
                     VStack(alignment: .leading, spacing: 12) {
                         MimiSectionHeader(title: "生活与管家中心", systemImage: "square.grid.2x2.fill")

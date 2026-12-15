@@ -62,6 +62,30 @@ struct AILifeView: View {
                             }
                         }
 
+                        // 3.0 AI Brain Deep Modules
+                        VStack(alignment: .leading, spacing: 12) {
+                            MimiSectionHeader(title: "深度记忆探索", systemImage: "cpu")
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                NavigationLink { RelationshipGraphView() } label: {
+                                    MimiStatTile(title: "关系网络", value: "\(db.people.count) 节点", systemImage: "point.3.connected.trianglepath.dotted", tint: .pink)
+                                }.buttonStyle(MimiPressStyle())
+                                NavigationLink { LifeTrendsView() } label: {
+                                    MimiStatTile(title: "变化分析", value: "\(db.records.count) 样本", systemImage: "chart.xyaxis.line", tint: MimiTheme.cobalt)
+                                }.buttonStyle(MimiPressStyle())
+                            }
+                            NavigationLink { DocumentaryStudioView() } label: {
+                                MimiCard(padding: 14) {
+                                    HStack {
+                                        Label("AI 人生纪录片工坊", systemImage: "film.stack")
+                                            .font(.headline)
+                                            .foregroundStyle(MimiTheme.accent)
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                    }
+                                }
+                            }.buttonStyle(MimiPressStyle())
+                        }
+
                         // Chat Bubbles
                         VStack(alignment: .leading, spacing: 12) {
                             MimiSectionHeader(title: "人生问答对话", systemImage: "bubble.left.and.bubble.right.fill")

@@ -220,3 +220,61 @@ struct ObserverInsight: Identifiable, Codable {
     var evidenceSummary: String
     var isInference: Bool
 }
+
+struct TimeCapsuleItem: Identifiable, Codable {
+    var id: String
+    var title: String
+    var content: String
+    var mediaPath: String
+    var openDate: String
+    var isPrivate: Bool
+    var isOpened: Bool
+    var openedAt: String?
+    var createdAt: String
+
+    var canOpenNow: Bool {
+        let today = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
+        return openDate <= today
+    }
+}
+
+struct AnniversaryItem: Identifiable, Codable {
+    var id: String
+    var title: String
+    var category: String
+    var dateMmdd: String
+    var originYear: Int?
+    var notes: String
+
+    var daysRemaining: Int {
+        let cal = Calendar.current
+        let now = Date()
+        let year = cal.component(.year, from: now)
+        let parts = dateMmdd.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2 else { return 0 }
+        var comps = DateComponents(year: year, month: parts[0], day: parts[1])
+        guard var target = cal.date(from: comps) else { return 0 }
+        if cal.startOfDay(for: target) < cal.startOfDay(for: now) {
+            comps.year = year + 1
+            target = cal.date(from: comps) ?? target
+        }
+        return cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: target)).day ?? 0
+    }
+}
+
+struct DigitalExhibition: Identifiable, Codable {
+    var id: String
+    var title: String
+    var subtitle: String
+    var theme: String
+    var coverMediaPath: String
+    var itemIdsJson: String
+    var createdAt: String
+}
+
+struct DailyCoverConfig: Codable {
+    var dateYmd: String
+    var mediaPath: String
+    var customTitle: String
+    var hidePrivate: Bool
+}
