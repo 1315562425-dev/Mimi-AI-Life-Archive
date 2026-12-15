@@ -9,9 +9,15 @@ on:
       - "ios/**"
       - ".github/workflows/build-ios-ipa.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel
+    outputs:
+      code_failed: ${{ steps.mark_code_failure.outputs.code_failed }}
 
     steps:
       - name: Checkout repository
@@ -19,6 +25,7 @@ jobs:
 
       - name: Show Xcode and iOS SDK versions
         run: |
+          uname -m
           xcodebuild -version
           echo "iOS SDK version: $(xcrun --sdk iphoneos --show-sdk-version)"
 
@@ -30,10 +37,12 @@ jobs:
           xcodegen --version
 
       - name: Generate Xcode project
+        id: codegen
         working-directory: ios
         run: xcodegen generate
 
       - name: Build unsigned Release archive (iphoneos / arm64)
+        id: compile
         working-directory: ios
         run: |
           xcodebuild \
@@ -49,6 +58,7 @@ jobs:
             CODE_SIGN_IDENTITY=""
 
       - name: Package IPA and verify structure
+        id: package
         working-directory: ios
         run: |
           mkdir -p build/ipa/Payload
@@ -61,6 +71,11 @@ jobs:
           echo "=== CodeSign Info ==="
           codesign -dvv build/ipa/Payload/MimiLifeArchive.app 2>&1 || true
 
+      - name: Mark code/build failure (skip infra retry)
+        id: mark_code_failure
+        if: ${{ failure() && (steps.codegen.outcome == 'failure' || steps.compile.outcome == 'failure' || steps.package.outcome == 'failure') }}
+        run: echo "code_failed=true" >> "$GITHUB_OUTPUT"
+
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -68,3 +83,20 @@ jobs:
           path: ios/build/Mimi-AI-Life-Archive.ipa
           if-no-files-found: error
           retention-days: 14
+
+  retry-on-infra-failure:
+    needs: build-ipa
+    if: ${{ failure() && needs.build-ipa.outputs.code_failed != 'true' && fromJSON(github.run_attempt) < 6 }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Wait with increasing backoff and rerun failed jobs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ATTEMPT=${{ github.run_attempt }}
+          DELAY=$((30 * (1 << (ATTEMPT - 1))))
+          echo "Runner allocation/infrastructure failure on attempt ${ATTEMPT}/5. Retrying in ${DELAY}s..."
+          sleep "$DELAY"
+          gh api -X POST "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/rerun-failed-jobs"

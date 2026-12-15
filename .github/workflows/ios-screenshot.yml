@@ -10,9 +10,15 @@ on:
       - "ios/project.yml"
       - ".github/workflows/ios-screenshot.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   screenshot:
-    runs-on: macos-15
+    runs-on: macos-15-intel
+    outputs:
+      code_failed: ${{ steps.mark_code_failure.outputs.code_failed }}
 
     steps:
       - uses: actions/checkout@v4
@@ -21,9 +27,17 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode project and build for Simulator
+        id: compile
         working-directory: ios
         run: |
           xcodegen generate
+          HOST_ARCH=$(uname -m)
+          echo "Host arch: $HOST_ARCH"
+          if [ "$HOST_ARCH" = "x86_64" ]; then
+            SIM_ARCH="x86_64"
+          else
+            SIM_ARCH="arm64"
+          fi
           xcodebuild \
             -project MimiLifeArchive.xcodeproj \
             -scheme MimiLifeArchive \
@@ -31,10 +45,13 @@ jobs:
             -sdk iphonesimulator \
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath build-sim \
+            ARCHS="$SIM_ARCH" \
+            ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Boot Simulator, Launch All 5 Tabs, and Capture Screenshots
+        id: capture
         working-directory: ios
         run: |
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 15 Pro Max|iPhone 16 Pro Max|iPhone 15" | head -n 1 | grep -oE "[A-F0-9-]{36}")
@@ -56,9 +73,31 @@ jobs:
           xcrun simctl io "$UDID" screenshot "screenshots/swipe_records.png"
           ls -lh screenshots/
 
+      - name: Mark code/build failure (skip infra retry)
+        id: mark_code_failure
+        if: ${{ failure() && (steps.compile.outcome == 'failure' || steps.capture.outcome == 'failure') }}
+        run: echo "code_failed=true" >> "$GITHUB_OUTPUT"
+
       - name: Upload All 5 Simulator Screenshots
         uses: actions/upload-artifact@v4
         with:
           name: Mimi-iOS-5Tab-Screenshots
           path: ios/screenshots/*.png
           if-no-files-found: error
+
+  retry-on-infra-failure:
+    needs: screenshot
+    if: ${{ failure() && needs.screenshot.outputs.code_failed != 'true' && fromJSON(github.run_attempt) < 6 }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Wait with increasing backoff and rerun failed jobs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ATTEMPT=${{ github.run_attempt }}
+          DELAY=$((30 * (1 << (ATTEMPT - 1))))
+          echo "Runner allocation/infrastructure failure on attempt ${ATTEMPT}/5. Retrying in ${DELAY}s..."
+          sleep "$DELAY"
+          gh api -X POST "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/rerun-failed-jobs"
