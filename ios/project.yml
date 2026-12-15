@@ -1,0 +1,39 @@
+name: MimiLifeArchive
+options:
+  bundleIdPrefix: com.mimi
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+targets:
+  MimiLifeArchive:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: MimiLifeArchive
+        excludes:
+          - Resources/**
+    info:
+      path: MimiLifeArchive/Resources/Info.plist
+    entitlements:
+      path: MimiLifeArchive/Resources/MimiLifeArchive.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mimi.lifearchive
+        PRODUCT_NAME: MimiLifeArchive
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        SWIFT_VERSION: "5.0"
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: "NO"
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"
+    dependencies:
+      - sdk: libsqlite3.tbd
+      - sdk: HealthKit.framework
+      - sdk: LocalAuthentication.framework
+      - sdk: PhotosUI.framework

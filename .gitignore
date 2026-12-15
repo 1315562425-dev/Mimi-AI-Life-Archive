@@ -1,0 +1,9 @@
+node_modules/
+windows/node_modules/
+windows/dist/
+windows/data/
+windows/src-tauri/target/
+ios/build/
+ios/*.xcodeproj/
+.DS_Store
+*.mimi-backup

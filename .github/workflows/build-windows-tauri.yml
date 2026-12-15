@@ -1,0 +1,33 @@
+name: Build Windows Tauri Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'windows/**'
+      - 'shared/**'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies and build frontend
+        working-directory: windows
+        run: |
+          npm ci
+          npm run build
+      - name: Build Tauri NSIS & MSI installers
+        uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: windows
+      - name: Upload Windows Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: mimi-windows-installer
+          path: windows/src-tauri/target/release/bundle/**/*

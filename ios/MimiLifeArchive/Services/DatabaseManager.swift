@@ -1,0 +1,696 @@
+import Foundation
+import SQLite3
+import CryptoKit
+
+private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+@MainActor
+final class DatabaseManager: ObservableObject {
+    static let shared = DatabaseManager()
+
+    private var db: OpaquePointer?
+    let dbURL: URL
+    let mediaDir: URL
+
+    @Published var records: [LifeRecord] = []
+    @Published var deletedRecords: [LifeRecord] = []
+    @Published var people: [PersonProfile] = []
+    @Published var healthMetrics: [HealthMetric] = []
+    @Published var financeAccounts: [FinanceAccount] = []
+    @Published var financeTransactions: [FinanceTransaction] = []
+    @Published var assets: [AssetItem] = []
+    @Published var trips: [TripItem] = []
+    @Published var documents: [DocumentItem] = []
+    @Published var goals: [GoalItem] = []
+    @Published var habits: [HabitItem] = []
+    @Published var tasks: [TaskItem] = []
+    @Published var qaSessions: [QASession] = []
+    @Published var insights: [ObserverInsight] = []
+
+    var deviceId: String {
+        if let id = UserDefaults.standard.string(forKey: "mimi_device_id") { return id }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: "mimi_device_id")
+        return id
+    }
+
+    private init() {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        self.dbURL = docs.appendingPathComponent("mimi-life-archive.sqlite")
+        self.mediaDir = docs.appendingPathComponent("MimiMedia", isDirectory: true)
+        try? FileManager.default.createDirectory(at: mediaDir, withIntermediateDirectories: true)
+        openAndMigrate()
+        reloadAll()
+    }
+
+    private func openAndMigrate() {
+        if sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) != SQLITE_OK {
+            print("Failed to open SQLite database")
+            return
+        }
+        execSQL("""
+        PRAGMA foreign_keys = ON;
+        PRAGMA journal_mode = WAL;
+        CREATE TABLE IF NOT EXISTS records (
+            id TEXT PRIMARY KEY, record_type TEXT NOT NULL, custom_type TEXT, title TEXT NOT NULL DEFAULT '',
+            content TEXT NOT NULL DEFAULT '', occurred_at TEXT NOT NULL, location_name TEXT DEFAULT '',
+            latitude REAL, longitude REAL, tags_json TEXT NOT NULL DEFAULT '[]', category TEXT NOT NULL DEFAULT '日常',
+            mood TEXT DEFAULT '', mood_score INTEGER, people_ids_json TEXT NOT NULL DEFAULT '[]', event_id TEXT,
+            metadata_json TEXT NOT NULL DEFAULT '{}', is_favorite INTEGER NOT NULL DEFAULT 0,
+            is_private INTEGER NOT NULL DEFAULT 0, encrypted_payload TEXT, version INTEGER NOT NULL DEFAULT 1,
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, checksum TEXT NOT NULL,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS record_versions (
+            id TEXT PRIMARY KEY, record_id TEXT NOT NULL, version INTEGER NOT NULL, snapshot_json TEXT NOT NULL,
+            edited_by_device TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ai_annotations (
+            id TEXT PRIMARY KEY, target_type TEXT NOT NULL, target_id TEXT NOT NULL, summary TEXT DEFAULT '',
+            generated_title TEXT DEFAULT '', suggested_category TEXT DEFAULT '', suggested_tags_json TEXT NOT NULL DEFAULT '[]',
+            model_name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS people (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, relationship TEXT NOT NULL DEFAULT '朋友',
+            is_family INTEGER NOT NULL DEFAULT 0, phone TEXT DEFAULT '', email TEXT DEFAULT '',
+            birthday TEXT DEFAULT '', anniversary TEXT DEFAULT '', notes TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS health_metrics (
+            id TEXT PRIMARY KEY, metric_type TEXT NOT NULL, value_num REAL, unit TEXT DEFAULT '',
+            recorded_at TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual', notes TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS finance_accounts (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, account_type TEXT NOT NULL, balance REAL NOT NULL DEFAULT 0.0,
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS finance_transactions (
+            id TEXT PRIMARY KEY, account_id TEXT NOT NULL, tx_type TEXT NOT NULL, amount REAL NOT NULL,
+            category TEXT NOT NULL DEFAULT '日常消费', occurred_at TEXT NOT NULL, notes TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS assets (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'home_item',
+            purchase_price REAL DEFAULT 0.0, warranty_until TEXT DEFAULT '', location_name TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS trips (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, destination TEXT NOT NULL, start_date TEXT NOT NULL,
+            total_cost REAL NOT NULL DEFAULT 0.0, diary TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS documents (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, doc_category TEXT NOT NULL DEFAULT 'other',
+            expires_at TEXT DEFAULT '', ocr_text TEXT DEFAULT '',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS goals (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, horizon TEXT NOT NULL DEFAULT 'monthly',
+            progress_pct REAL NOT NULL DEFAULT 0.0, status TEXT NOT NULL DEFAULT 'active',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS habits (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, current_streak INTEGER NOT NULL DEFAULT 0, best_streak INTEGER NOT NULL DEFAULT 0,
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS tasks (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'medium', status TEXT NOT NULL DEFAULT 'todo',
+            sync_version INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS ai_qa_sessions (
+            id TEXT PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL, model_name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS observer_insights (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, evidence_summary TEXT NOT NULL, is_inference INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+        );
+        """)
+    }
+
+    func execSQL(_ sql: String) {
+        var err: UnsafeMutablePointer<CChar>?
+        if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
+            if let err = err {
+                print("SQLite error: \(String(cString: err))")
+                sqlite3_free(err)
+            }
+        }
+    }
+
+    func nextSyncVersion() -> Int {
+        let cur = UserDefaults.standard.integer(forKey: "mimi_sync_counter")
+        let next = cur + 1
+        UserDefaults.standard.set(next, forKey: "mimi_sync_counter")
+        return next
+    }
+
+    static func nowISO() -> String {
+        ISO8601DateFormatter().string(from: Date())
+    }
+
+    static func sha256(_ text: String) -> String {
+        let digest = SHA256.hash(data: Data(text.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    func reloadAll() {
+        loadRecords()
+        loadPeople()
+        loadHealth()
+        loadFinance()
+        loadAssets()
+        loadTrips()
+        loadDocuments()
+        loadButler()
+        loadQA()
+    }
+
+    // MARK: - Records CRUD
+    func addRecord(type: RecordType, title: String, content: String, location: String, category: String, mood: String, isPrivate: Bool = false, passphrase: String = "") {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let syncVer = nextSyncVersion()
+        var storedTitle = title
+        var storedContent = content
+        var encryptedPayload: String? = nil
+
+        if isPrivate, !passphrase.isEmpty, let enc = try? SecurityManager.encrypt(text: "\(title)\n\(content)", password: passphrase) {
+            storedTitle = "[私密记录]"
+            storedContent = "[已加密]"
+            encryptedPayload = enc
+        }
+
+        let checksum = Self.sha256("\(id)|\(storedTitle)|\(storedContent)|\(now)")
+        let sql = """
+        INSERT INTO records (id, record_type, title, content, occurred_at, location_name, tags_json, category, mood, is_favorite, is_private, encrypted_payload, version, sync_version, device_id, checksum, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, 0, ?, ?, 1, ?, ?, ?, ?, ?)
+        """
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, type.rawValue, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, storedTitle, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, storedContent, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, location, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 7, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 8, mood, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 9, isPrivate ? 1 : 0)
+            if let ep = encryptedPayload { sqlite3_bind_text(stmt, 10, ep, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 10) }
+            sqlite3_bind_int(stmt, 11, Int32(syncVer))
+            sqlite3_bind_text(stmt, 12, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 13, checksum, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 14, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 15, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadRecords()
+    }
+
+    func toggleFavorite(id: String, current: Bool) {
+        let now = Self.nowISO()
+        let sql = "UPDATE records SET is_favorite = ?, updated_at = ?, sync_version = ? WHERE id = ?"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_int(stmt, 1, current ? 0 : 1)
+            sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 3, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 4, id, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadRecords()
+    }
+
+    func softDeleteRecord(id: String) {
+        let now = Self.nowISO()
+        let sql = "UPDATE records SET deleted_at = ?, updated_at = ?, sync_version = ? WHERE id = ?"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 3, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 4, id, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadRecords()
+    }
+
+    func restoreRecord(id: String) {
+        let now = Self.nowISO()
+        let sql = "UPDATE records SET deleted_at = NULL, updated_at = ?, sync_version = ? WHERE id = ?"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 2, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 3, id, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadRecords()
+    }
+
+    func updateRecord(id: String, title: String, content: String, location: String, category: String, mood: String) {
+        let now = Self.nowISO()
+        let checksum = Self.sha256("\(id)|\(title)|\(content)|\(now)")
+        let sql = "UPDATE records SET title = ?, content = ?, location_name = ?, category = ?, mood = ?, version = version + 1, sync_version = ?, checksum = ?, updated_at = ? WHERE id = ?"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, content, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, location, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, mood, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 6, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 7, checksum, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, id, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadRecords()
+    }
+
+    func applyPulledRecord(_ payload: [String: Any]) {
+        guard let id = payload["id"] as? String else { return }
+        let recordType = payload["record_type"] as? String ?? "text"
+        let title = payload["title"] as? String ?? ""
+        let content = payload["content"] as? String ?? ""
+        let occurredAt = payload["occurred_at"] as? String ?? Self.nowISO()
+        let location = payload["location_name"] as? String ?? ""
+        let tagsJson = payload["tags_json"] as? String ?? "[]"
+        let category = payload["category"] as? String ?? "日常"
+        let mood = payload["mood"] as? String ?? ""
+        let isFav = (payload["is_favorite"] as? Int ?? 0)
+        let isPriv = (payload["is_private"] as? Int ?? 0)
+        let version = (payload["version"] as? Int ?? 1)
+        let syncVer = (payload["sync_version"] as? Int ?? nextSyncVersion())
+        let devId = payload["device_id"] as? String ?? "windows"
+        let checksum = payload["checksum"] as? String ?? Self.sha256("\(id)|\(title)|\(content)")
+        let createdAt = payload["created_at"] as? String ?? occurredAt
+        let updatedAt = payload["updated_at"] as? String ?? occurredAt
+        let deletedAt = payload["deleted_at"] as? String
+
+        let sql = """
+        INSERT INTO records (id, record_type, title, content, occurred_at, location_name, tags_json, category, mood, is_favorite, is_private, version, sync_version, device_id, checksum, created_at, updated_at, deleted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          title = excluded.title, content = excluded.content, location_name = excluded.location_name,
+          category = excluded.category, mood = excluded.mood, is_favorite = excluded.is_favorite,
+          version = excluded.version, sync_version = excluded.sync_version, checksum = excluded.checksum,
+          updated_at = excluded.updated_at, deleted_at = excluded.deleted_at
+        """
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, recordType, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, content, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, occurredAt, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, location, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 7, tagsJson, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 8, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, mood, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 10, Int32(isFav))
+            sqlite3_bind_int(stmt, 11, Int32(isPriv))
+            sqlite3_bind_int(stmt, 12, Int32(version))
+            sqlite3_bind_int(stmt, 13, Int32(syncVer))
+            sqlite3_bind_text(stmt, 14, devId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 15, checksum, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 16, createdAt, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 17, updatedAt, -1, SQLITE_TRANSIENT)
+            if let del = deletedAt { sqlite3_bind_text(stmt, 18, del, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 18) }
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+    }
+
+    func loadRecords() {
+        records = queryRecords(deleted: false)
+        deletedRecords = queryRecords(deleted: true)
+    }
+
+    private func queryRecords(deleted: Bool) -> [LifeRecord] {
+        var list: [LifeRecord] = []
+        let sql = "SELECT id, record_type, title, content, occurred_at, location_name, tags_json, category, mood, is_favorite, is_private, encrypted_payload, version, sync_version, device_id, checksum, created_at, updated_at, deleted_at FROM records WHERE \(deleted ? "deleted_at IS NOT NULL" : "deleted_at IS NULL") ORDER BY occurred_at DESC LIMIT 200"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(LifeRecord(
+                    id: colStr(stmt, 0), recordType: colStr(stmt, 1), title: colStr(stmt, 2), content: colStr(stmt, 3),
+                    occurredAt: colStr(stmt, 4), locationName: colStr(stmt, 5), tagsJson: colStr(stmt, 6),
+                    category: colStr(stmt, 7), mood: colStr(stmt, 8), isFavorite: sqlite3_column_int(stmt, 9) == 1,
+                    isPrivate: sqlite3_column_int(stmt, 10) == 1,
+                    encryptedPayload: sqlite3_column_type(stmt, 11) == SQLITE_NULL ? nil : colStr(stmt, 11),
+                    version: Int(sqlite3_column_int(stmt, 12)), syncVersion: Int(sqlite3_column_int(stmt, 13)),
+                    deviceId: colStr(stmt, 14), checksum: colStr(stmt, 15),
+                    createdAt: colStr(stmt, 16), updatedAt: colStr(stmt, 17),
+                    deletedAt: sqlite3_column_type(stmt, 18) == SQLITE_NULL ? nil : colStr(stmt, 18)
+                ))
+            }
+        }
+        sqlite3_finalize(stmt)
+        return list
+    }
+
+    // MARK: - Phase 2 Centers
+    func addHealthMetric(type: String, value: Double, unit: String, source: String = "manual", notes: String = "") {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO health_metrics (id, metric_type, value_num, unit, recorded_at, source, notes, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, type, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_double(stmt, 3, value)
+            sqlite3_bind_text(stmt, 4, unit, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, source, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 7, notes, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 8, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 9, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 10, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 11, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadHealth()
+    }
+
+    func loadHealth() {
+        var list: [HealthMetric] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, metric_type, value_num, unit, recorded_at, source, notes FROM health_metrics WHERE deleted_at IS NULL ORDER BY recorded_at DESC LIMIT 100", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(HealthMetric(id: colStr(stmt, 0), metricType: colStr(stmt, 1), valueNum: sqlite3_column_double(stmt, 2), unit: colStr(stmt, 3), recordedAt: colStr(stmt, 4), source: colStr(stmt, 5), notes: colStr(stmt, 6)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        healthMetrics = list
+    }
+
+    func addPerson(name: String, relationship: String, isFamily: Bool, birthday: String, phone: String) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO people (id, name, relationship, is_family, birthday, phone, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, name, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, relationship, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 4, isFamily ? 1 : 0)
+            sqlite3_bind_text(stmt, 5, birthday, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, phone, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 8, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 10, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadPeople()
+    }
+
+    func loadPeople() {
+        var list: [PersonProfile] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, name, relationship, is_family, birthday, phone, notes FROM people WHERE deleted_at IS NULL ORDER BY is_family DESC, name ASC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(PersonProfile(id: colStr(stmt, 0), name: colStr(stmt, 1), relationship: colStr(stmt, 2), isFamily: sqlite3_column_int(stmt, 3) == 1, birthday: colStr(stmt, 4), phone: colStr(stmt, 5), notes: colStr(stmt, 6)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        people = list
+    }
+
+    func addFinanceAccount(name: String, type: String, balance: Double) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO finance_accounts (id, name, account_type, balance, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, name, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, type, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_double(stmt, 4, balance)
+            sqlite3_bind_int(stmt, 5, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 6, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 7, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadFinance()
+    }
+
+    func addTransaction(accountId: String, txType: String, amount: Double, category: String) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO finance_transactions (id, account_id, tx_type, amount, category, occurred_at, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, accountId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, txType, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_double(stmt, 4, amount)
+            sqlite3_bind_text(stmt, 5, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 8, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 10, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        let delta = txType == "income" ? amount : -amount
+        execSQL("UPDATE finance_accounts SET balance = balance + \(delta) WHERE id = '\(accountId)'")
+        loadFinance()
+    }
+
+    func loadFinance() {
+        var accs: [FinanceAccount] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, name, account_type, balance FROM finance_accounts WHERE deleted_at IS NULL", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                accs.append(FinanceAccount(id: colStr(stmt, 0), name: colStr(stmt, 1), accountType: colStr(stmt, 2), balance: sqlite3_column_double(stmt, 3)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        financeAccounts = accs
+
+        var txs: [FinanceTransaction] = []
+        if sqlite3_prepare_v2(db, "SELECT id, account_id, tx_type, amount, category, occurred_at FROM finance_transactions WHERE deleted_at IS NULL ORDER BY occurred_at DESC LIMIT 100", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                txs.append(FinanceTransaction(id: colStr(stmt, 0), accountId: colStr(stmt, 1), txType: colStr(stmt, 2), amount: sqlite3_column_double(stmt, 3), category: colStr(stmt, 4), occurredAt: colStr(stmt, 5)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        financeTransactions = txs
+    }
+
+    func loadAssets() {
+        var list: [AssetItem] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, name, category, purchase_price, warranty_until, location_name FROM assets WHERE deleted_at IS NULL ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(AssetItem(id: colStr(stmt, 0), name: colStr(stmt, 1), category: colStr(stmt, 2), purchasePrice: sqlite3_column_double(stmt, 3), warrantyUntil: colStr(stmt, 4), locationName: colStr(stmt, 5)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        assets = list
+    }
+
+    func addAsset(name: String, category: String, price: Double, location: String) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO assets (id, name, category, purchase_price, location_name, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, name, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_double(stmt, 4, price)
+            sqlite3_bind_text(stmt, 5, location, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 6, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 7, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadAssets()
+    }
+
+    func loadTrips() {
+        var list: [TripItem] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, title, destination, start_date, total_cost, diary FROM trips WHERE deleted_at IS NULL ORDER BY start_date DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(TripItem(id: colStr(stmt, 0), title: colStr(stmt, 1), destination: colStr(stmt, 2), startDate: colStr(stmt, 3), totalCost: sqlite3_column_double(stmt, 4), diary: colStr(stmt, 5)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        trips = list
+    }
+
+    func addTrip(title: String, destination: String, cost: Double, diary: String) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO trips (id, title, destination, start_date, total_cost, diary, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, destination, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, String(now.prefix(10)), -1, SQLITE_TRANSIENT)
+            sqlite3_bind_double(stmt, 5, cost)
+            sqlite3_bind_text(stmt, 6, diary, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 8, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 10, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadTrips()
+    }
+
+    func loadDocuments() {
+        var list: [DocumentItem] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, title, doc_category, expires_at, ocr_text FROM documents WHERE deleted_at IS NULL ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(DocumentItem(id: colStr(stmt, 0), title: colStr(stmt, 1), docCategory: colStr(stmt, 2), expiresAt: colStr(stmt, 3), ocrText: colStr(stmt, 4)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        documents = list
+    }
+
+    func addDocument(title: String, category: String, expiresAt: String, ocrText: String) {
+        let id = UUID().uuidString
+        let now = Self.nowISO()
+        let sql = "INSERT INTO documents (id, title, doc_category, expires_at, ocr_text, sync_version, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, title, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, category, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, expiresAt, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, ocrText, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 6, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 7, deviceId, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadDocuments()
+    }
+
+    // MARK: - Phase 5 Butler
+    func loadButler() {
+        var g: [GoalItem] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, title, horizon, progress_pct, status FROM goals WHERE deleted_at IS NULL ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                g.append(GoalItem(id: colStr(stmt, 0), title: colStr(stmt, 1), horizon: colStr(stmt, 2), progressPct: sqlite3_column_double(stmt, 3), status: colStr(stmt, 4)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        goals = g
+
+        var h: [HabitItem] = []
+        if sqlite3_prepare_v2(db, "SELECT id, title, current_streak, best_streak FROM habits WHERE deleted_at IS NULL ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                h.append(HabitItem(id: colStr(stmt, 0), title: colStr(stmt, 1), currentStreak: Int(sqlite3_column_int(stmt, 2)), bestStreak: Int(sqlite3_column_int(stmt, 3))))
+            }
+        }
+        sqlite3_finalize(stmt)
+        habits = h
+
+        var t: [TaskItem] = []
+        if sqlite3_prepare_v2(db, "SELECT id, title, priority, status FROM tasks WHERE deleted_at IS NULL ORDER BY status ASC, created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                t.append(TaskItem(id: colStr(stmt, 0), title: colStr(stmt, 1), priority: colStr(stmt, 2), status: colStr(stmt, 3)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        tasks = t
+    }
+
+    func addGoal(title: String) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        execSQL("INSERT INTO goals (id, title, horizon, progress_pct, status, sync_version, device_id, created_at, updated_at) VALUES ('\(id)', '\(esc(title))', 'monthly', 0, 'active', \(nextSyncVersion()), '\(deviceId)', '\(now)', '\(now)')")
+        loadButler()
+    }
+
+    func addHabit(title: String) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        execSQL("INSERT INTO habits (id, title, current_streak, best_streak, sync_version, device_id, created_at, updated_at) VALUES ('\(id)', '\(esc(title))', 0, 0, \(nextSyncVersion()), '\(deviceId)', '\(now)', '\(now)')")
+        loadButler()
+    }
+
+    func checkinHabit(id: String) {
+        execSQL("UPDATE habits SET current_streak = current_streak + 1, best_streak = MAX(best_streak, current_streak + 1), updated_at = '\(Self.nowISO())' WHERE id = '\(id)'")
+        loadButler()
+    }
+
+    func addTask(title: String) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        execSQL("INSERT INTO tasks (id, title, priority, status, sync_version, device_id, created_at, updated_at) VALUES ('\(id)', '\(esc(title))', 'medium', 'todo', \(nextSyncVersion()), '\(deviceId)', '\(now)', '\(now)')")
+        loadButler()
+    }
+
+    func toggleTask(id: String, currentStatus: String) {
+        let next = currentStatus == "done" ? "todo" : "done"
+        execSQL("UPDATE tasks SET status = '\(next)', updated_at = '\(Self.nowISO())' WHERE id = '\(id)'")
+        loadButler()
+    }
+
+    // MARK: - AI QA & Annotations
+    func saveQASession(question: String, answer: String, modelName: String) {
+        let id = UUID().uuidString; let now = Self.nowISO()
+        let sql = "INSERT INTO ai_qa_sessions (id, question, answer, model_name, created_at) VALUES (?, ?, ?, ?, ?)"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, question, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 3, answer, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 4, modelName, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, now, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadQA()
+    }
+
+    func loadQA() {
+        var list: [QASession] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, question, answer, model_name, created_at FROM ai_qa_sessions ORDER BY created_at DESC LIMIT 30", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                list.append(QASession(id: colStr(stmt, 0), question: colStr(stmt, 1), answer: colStr(stmt, 2), modelName: colStr(stmt, 3), createdAt: colStr(stmt, 4)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        qaSessions = list
+    }
+
+    func exportEncryptedBackup(password: String) throws -> String {
+        let data = try JSONEncoder().encode(records)
+        let jsonStr = String(data: data, encoding: .utf8) ?? "[]"
+        return try SecurityManager.encrypt(text: jsonStr, password: password)
+    }
+
+    private func colStr(_ stmt: OpaquePointer?, _ idx: Int32) -> String {
+        guard let c = sqlite3_column_text(stmt, idx) else { return "" }
+        return String(cString: c)
+    }
+
+    private func esc(_ s: String) -> String {
+        s.replacingOccurrences(of: "'", with: "''")
+    }
+}

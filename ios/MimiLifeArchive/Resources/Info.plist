@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>咪咪人生档案</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.mimi.lifearchive</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>NSCameraUsageDescription</key>
+    <string>用于拍摄生活照片和视频并存入个人记忆库</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>用于导入相册照片和视频到人生档案</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>用于录制个人语音记忆</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>用于保护您的个人隐私与人生档案安全</string>
+    <key>NSHealthShareUsageDescription</key>
+    <string>用于可选读取您的体重、步数与睡眠数据至健康中心</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>用于在局域网内与您的 Windows 桌面端进行增量数据同步</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+</dict>
+</plist>
