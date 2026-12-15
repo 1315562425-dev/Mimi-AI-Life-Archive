@@ -6,27 +6,122 @@ struct DataCentersView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("第二阶段：生活管理中心") {
-                    NavigationLink("健康中心 (\(db.healthMetrics.count))") { HealthCenterView() }
-                    NavigationLink("家庭与人物关系 (\(db.people.count))") { PeopleCenterView() }
-                    NavigationLink("财务中心 (\(db.financeAccounts.count) 账户)") { FinanceCenterView() }
-                    NavigationLink("物品与资产 (\(db.assets.count))") { AssetsCenterView() }
-                    NavigationLink("旅行中心 (\(db.trips.count))") { TravelCenterView() }
-                    NavigationLink("文件档案 (\(db.documents.count))") { DocumentsCenterView() }
+                Section("第四阶段：人生记忆博物馆") {
+                    NavigationLink {
+                        LifeMuseumView()
+                    } label: {
+                        Label("人生博物馆（大事记 · 照片墙 · 成长故事）", systemImage: "building.columns.fill")
+                    }
                 }
 
-                Section("第四阶段：人生记忆博物馆") {
-                    NavigationLink("重要时刻与人生地图") { LifeMuseumView() }
+                Section("第二阶段：生活数据中心") {
+                    NavigationLink { HealthCenterView() } label: {
+                        Label("健康中心 (\(db.healthMetrics.count))", systemImage: "heart.text.square.fill")
+                    }
+                    NavigationLink { PeopleCenterView() } label: {
+                        Label("家庭与人物关系 (\(db.people.count))", systemImage: "person.2.fill")
+                    }
+                    NavigationLink { FinanceCenterView() } label: {
+                        Label("财务中心 (\(db.financeAccounts.count) 账户)", systemImage: "yensign.circle.fill")
+                    }
+                    NavigationLink { AssetsCenterView() } label: {
+                        Label("物品与资产 (\(db.assets.count))", systemImage: "shippingbox.fill")
+                    }
+                    NavigationLink { TravelCenterView() } label: {
+                        Label("旅行中心 (\(db.trips.count))", systemImage: "airplane.circle.fill")
+                    }
+                    NavigationLink { DocumentsCenterView() } label: {
+                        Label("文件档案 (\(db.documents.count))", systemImage: "doc.text.magnifyingglass")
+                    }
                 }
 
                 Section("第五阶段：AI 人生管家") {
-                    NavigationLink("目标管理 (\(db.goals.count))") { GoalsView() }
-                    NavigationLink("习惯打卡 (\(db.habits.count))") { HabitsView() }
-                    NavigationLink("任务管理 (\(db.tasks.count))") { TasksView() }
+                    NavigationLink { GoalsView() } label: {
+                        Label("人生目标 (\(db.goals.count))", systemImage: "target")
+                    }
+                    NavigationLink { HabitsView() } label: {
+                        Label("习惯打卡 (\(db.habits.count))", systemImage: "flame.fill")
+                    }
+                    NavigationLink { TasksView() } label: {
+                        Label("任务管理 (\(db.tasks.count))", systemImage: "checklist")
+                    }
                 }
             }
-            .navigationTitle("生活数据中心")
+            .navigationTitle("数据中心")
         }
+    }
+}
+
+struct LifeMuseumView: View {
+    @EnvironmentObject var db: DatabaseManager
+    @State private var growthStory = ""
+    @State private var generating = false
+
+    var milestones: [LifeRecord] {
+        db.records.filter { !$0.isPrivate && ($0.isFavorite || $0.recordType == "event") }
+    }
+    var familyMemories: [LifeRecord] {
+        db.records.filter { !$0.isPrivate && $0.recordType == "family" }
+    }
+    var places: [String] {
+        Array(Set(db.records.map(\.locationName).filter { !$0.isEmpty })).sorted()
+    }
+
+    var body: some View {
+        List {
+            Section("个人成长故事") {
+                Button(generating ? "正在生成..." : "基于真实档案生成成长故事") {
+                    Task {
+                        generating = true
+                        growthStory = await AIService.shared.generatePeriodSummary(period: "人生阶段成长", db: db)
+                        generating = false
+                    }
+                }
+                .disabled(generating)
+                if !growthStory.isEmpty {
+                    Text(growthStory).font(.subheadline)
+                }
+            }
+
+            Section("照片墙 (\(db.mediaAssets.count))") {
+                if db.mediaAssets.isEmpty {
+                    Text("在「记录」页拍摄或导入照片后将在此展出。").foregroundStyle(.secondary)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                        ForEach(db.mediaAssets) { asset in
+                            MediaThumbView(asset: asset)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
+            Section("人生大事记 (\(milestones.count))") {
+                if milestones.isEmpty { Text("收藏记录或标记为事件后自动展出").foregroundStyle(.secondary) }
+                ForEach(milestones) { m in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(m.title.isEmpty ? "重要时刻" : m.title).font(.headline)
+                        Text(m.content).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text(String(m.occurredAt.prefix(10))).font(.caption2).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+
+            Section("家庭记忆 (\(familyMemories.count)) · 旅行 (\(db.trips.count))") {
+                ForEach(familyMemories.prefix(5)) { f in
+                    Text("\(String(f.occurredAt.prefix(10))) · \(f.title.isEmpty ? f.content.prefix(20) : Substring(f.title))")
+                }
+                ForEach(db.trips.prefix(5)) { t in
+                    Text("旅行 · \(t.title) (\(t.destination))")
+                }
+            }
+
+            Section("人生足迹地点 (\(places.count))") {
+                if places.isEmpty { Text("记录中填写地点后自动生成").foregroundStyle(.secondary) }
+                ForEach(places, id: \.self) { p in Label(p, systemImage: "mappin.and.ellipse") }
+            }
+        }
+        .navigationTitle("人生记忆博物馆")
     }
 }
 
@@ -54,23 +149,29 @@ struct HealthCenterView: View {
                     Text("睡眠 (h)").tag("sleep")
                     Text("运动 (min)").tag("exercise")
                     Text("心率 (bpm)").tag("heart_rate")
+                    Text("血压 (mmHg)").tag("blood_pressure")
+                    Text("血糖 (mmol/L)").tag("blood_glucose")
                 }
                 HStack {
                     TextField("数值", text: $valueText).keyboardType(.decimalPad)
                     Button("保存") {
                         if let v = Double(valueText) {
-                            db.addHealthMetric(type: metricType, value: v, unit: metricType == "weight" ? "kg" : "")
+                            let unitMap = ["weight": "kg", "sleep": "h", "exercise": "min", "heart_rate": "bpm", "blood_pressure": "mmHg", "blood_glucose": "mmol/L"]
+                            db.addHealthMetric(type: metricType, value: v, unit: unitMap[metricType] ?? "")
                             valueText = ""
                         }
                     }
                 }
             }
-            Section("历史记录") {
+            Section("历史记录 (\(db.healthMetrics.count))") {
                 ForEach(db.healthMetrics) { m in
                     HStack {
-                        Text(m.metricType)
+                        VStack(alignment: .leading) {
+                            Text(m.metricType).font(.subheadline.weight(.medium))
+                            Text(String(m.recordedAt.prefix(10))).font(.caption2).foregroundStyle(.secondary)
+                        }
                         Spacer()
-                        Text("\(String(format: "%.1f", m.valueNum)) \(m.unit)")
+                        Text("\(String(format: "%.1f", m.valueNum)) \(m.unit)").font(.headline.monospacedDigit())
                     }
                 }
             }
@@ -81,21 +182,29 @@ struct HealthCenterView: View {
 
 struct PeopleCenterView: View {
     @EnvironmentObject var db: DatabaseManager
-    @State private var name = ""; @State private var rel = "家人"; @State private var birthday = ""
+    @State private var name = ""; @State private var rel = "家人"; @State private var birthday = ""; @State private var phone = ""
     var body: some View {
         List {
             Section("添加人物") {
                 TextField("姓名", text: $name)
                 TextField("关系", text: $rel)
                 TextField("生日 (YYYY-MM-DD)", text: $birthday)
+                TextField("联系方式", text: $phone)
                 Button("保存") {
-                    db.addPerson(name: name, relationship: rel, isFamily: rel == "家人", birthday: birthday, phone: "")
-                    name = ""; birthday = ""
+                    db.addPerson(name: name, relationship: rel, isFamily: rel == "家人", birthday: birthday, phone: phone)
+                    name = ""; birthday = ""; phone = ""
                 }.disabled(name.isEmpty)
             }
-            Section("人物列表") {
+            Section("人物列表 (\(db.people.count))") {
                 ForEach(db.people) { p in
-                    HStack { Text(p.name); Spacer(); Text(p.relationship).foregroundStyle(.secondary) }
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(p.name).font(.headline)
+                            if !p.birthday.isEmpty { Text("生日：\(p.birthday)").font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer()
+                        Text(p.relationship).foregroundStyle(.secondary)
+                    }
                 }
             }
         }.navigationTitle("家庭与人物")
@@ -105,9 +214,21 @@ struct PeopleCenterView: View {
 struct FinanceCenterView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var accName = ""; @State private var accBal = ""
-    @State private var txAmt = ""; @State private var txCat = "餐饮"
+    @State private var txAmt = ""; @State private var txCat = "餐饮"; @State private var txType = "expense"
+
+    var totalBalance: Double {
+        db.financeAccounts.reduce(0) { $0 + $1.balance }
+    }
+
     var body: some View {
         List {
+            Section("资产概览") {
+                HStack {
+                    Text("净资产总额")
+                    Spacer()
+                    Text("¥\(String(format: "%.2f", totalBalance))").font(.headline.monospacedDigit())
+                }
+            }
             Section("新增账户") {
                 TextField("账户名", text: $accName)
                 TextField("初始余额", text: $accBal).keyboardType(.decimalPad)
@@ -117,11 +238,15 @@ struct FinanceCenterView: View {
                 }.disabled(accName.isEmpty)
             }
             Section("快速记账") {
-                TextField("支出金额", text: $txAmt).keyboardType(.decimalPad)
+                Picker("类型", selection: $txType) {
+                    Text("支出").tag("expense")
+                    Text("收入").tag("income")
+                }.pickerStyle(.segmented)
+                TextField("金额", text: $txAmt).keyboardType(.decimalPad)
                 TextField("分类", text: $txCat)
-                Button("记一笔支出") {
+                Button("入账") {
                     if let first = db.financeAccounts.first, let a = Double(txAmt) {
-                        db.addTransaction(accountId: first.id, txType: "expense", amount: a, category: txCat)
+                        db.addTransaction(accountId: first.id, txType: txType, amount: a, category: txCat)
                         txAmt = ""
                     }
                 }.disabled(db.financeAccounts.isEmpty || txAmt.isEmpty)
@@ -131,21 +256,31 @@ struct FinanceCenterView: View {
                     HStack { Text(a.name); Spacer(); Text("¥\(String(format: "%.2f", a.balance))") }
                 }
             }
+            Section("近期流水 (\(db.financeTransactions.count))") {
+                ForEach(db.financeTransactions.prefix(10)) { t in
+                    HStack {
+                        Text("\(t.category) · \(String(t.occurredAt.prefix(10)))")
+                        Spacer()
+                        Text("\(t.txType == "income" ? "+" : "-")¥\(String(format: "%.2f", t.amount))")
+                    }
+                }
+            }
         }.navigationTitle("财务中心")
     }
 }
 
 struct AssetsCenterView: View {
     @EnvironmentObject var db: DatabaseManager
-    @State private var name = ""; @State private var price = ""
+    @State private var name = ""; @State private var price = ""; @State private var loc = ""
     var body: some View {
         List {
             Section("新增资产") {
                 TextField("物品名称", text: $name)
                 TextField("购买价格", text: $price).keyboardType(.decimalPad)
+                TextField("存放位置", text: $loc)
                 Button("保存") {
-                    db.addAsset(name: name, category: "home_item", price: Double(price) ?? 0, location: "")
-                    name = ""; price = ""
+                    db.addAsset(name: name, category: "home_item", price: Double(price) ?? 0, location: loc)
+                    name = ""; price = ""; loc = ""
                 }.disabled(name.isEmpty)
             }
             ForEach(db.assets) { a in
@@ -157,20 +292,24 @@ struct AssetsCenterView: View {
 
 struct TravelCenterView: View {
     @EnvironmentObject var db: DatabaseManager
-    @State private var title = ""; @State private var dest = ""; @State private var cost = ""
+    @State private var title = ""; @State private var dest = ""; @State private var cost = ""; @State private var diary = ""
     var body: some View {
         List {
             Section("记录旅行") {
                 TextField("旅行标题", text: $title)
                 TextField("目的地", text: $dest)
                 TextField("总花费", text: $cost).keyboardType(.decimalPad)
+                TextField("旅行日记", text: $diary)
                 Button("保存") {
-                    db.addTrip(title: title, destination: dest, cost: Double(cost) ?? 0, diary: "")
-                    title = ""; dest = ""; cost = ""
+                    db.addTrip(title: title, destination: dest, cost: Double(cost) ?? 0, diary: diary)
+                    title = ""; dest = ""; cost = ""; diary = ""
                 }.disabled(title.isEmpty || dest.isEmpty)
             }
             ForEach(db.trips) { t in
-                HStack { Text("\(t.title) · \(t.destination)"); Spacer(); Text("¥\(Int(t.totalCost))") }
+                VStack(alignment: .leading) {
+                    HStack { Text("\(t.title) · \(t.destination)").font(.headline); Spacer(); Text("¥\(Int(t.totalCost))") }
+                    if !t.diary.isEmpty { Text(t.diary).font(.caption).foregroundStyle(.secondary) }
+                }
             }
         }.navigationTitle("旅行中心")
     }
@@ -195,33 +334,6 @@ struct DocumentsCenterView: View {
                 HStack { Text(d.title); Spacer(); Text(d.docCategory).foregroundStyle(.secondary) }
             }
         }.navigationTitle("文件中心")
-    }
-}
-
-struct LifeMuseumView: View {
-    @EnvironmentObject var db: DatabaseManager
-    var milestones: [LifeRecord] {
-        db.records.filter { $0.isFavorite || $0.recordType == "event" }
-    }
-    var places: [String] {
-        Array(Set(db.records.map(\.locationName).filter { !$0.isEmpty })).sorted()
-    }
-    var body: some View {
-        List {
-            Section("人生重要时刻 (\(milestones.count))") {
-                if milestones.isEmpty { Text("收藏记录或标记为事件后自动展出").foregroundStyle(.secondary) }
-                ForEach(milestones) { m in
-                    VStack(alignment: .leading) {
-                        Text(m.title.isEmpty ? "重要时刻" : m.title).font(.headline)
-                        Text(String(m.occurredAt.prefix(10))).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            Section("人生足迹地点 (\(places.count))") {
-                if places.isEmpty { Text("记录中填写地点后自动生成").foregroundStyle(.secondary) }
-                ForEach(places, id: \.self) { p in Text(p) }
-            }
-        }.navigationTitle("人生记忆博物馆")
     }
 }
 
@@ -254,7 +366,7 @@ struct HabitsView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(h.title)
-                        Text("连续 \(h.currentStreak) 天").font(.caption).foregroundStyle(.secondary)
+                        Text("连续 \(h.currentStreak) 天 · 最高 \(h.bestStreak) 天").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("打卡") { db.checkinHabit(id: h.id) }.buttonStyle(.bordered)

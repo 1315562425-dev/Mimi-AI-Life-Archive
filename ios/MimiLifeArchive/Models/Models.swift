@@ -23,6 +23,48 @@ enum RecordType: String, CaseIterable, Identifiable, Codable {
         case .custom: return "自定义"
         }
     }
+    var systemImage: String {
+        switch self {
+        case .text: return "doc.text"
+        case .photo: return "photo"
+        case .video: return "video"
+        case .voice: return "waveform"
+        case .file: return "folder"
+        case .location: return "mappin.and.ellipse"
+        case .event: return "sparkles"
+        case .mood: return "face.smiling"
+        case .inspiration: return "lightbulb"
+        case .work: return "briefcase"
+        case .family: return "house.and.flag"
+        case .expense: return "creditcard"
+        case .exercise: return "figure.run"
+        case .diet: return "fork.knife"
+        case .sleep: return "bed.double"
+        case .custom: return "square.grid.2x2"
+        }
+    }
+}
+
+enum HomeCardID: String, CaseIterable, Identifiable, Codable {
+    case overview, health, media, tasks, aiSummary, recentRecords, events, systemStatus
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .overview: return "今日生活概览"
+        case .health: return "今日健康概况"
+        case .media: return "最近照片与视频"
+        case .tasks: return "今日待办与提醒"
+        case .aiSummary: return "AI 每日生活总结"
+        case .recentRecords: return "最近生活记录"
+        case .events: return "近期重要事件与纪念"
+        case .systemStatus: return "本地数据与同步状态"
+        }
+    }
+}
+
+struct HomeCardConfig: Codable, Identifiable, Equatable {
+    var id: HomeCardID
+    var visible: Bool
 }
 
 struct LifeRecord: Identifiable, Codable {
@@ -32,6 +74,8 @@ struct LifeRecord: Identifiable, Codable {
     var content: String
     var occurredAt: String
     var locationName: String
+    var latitude: Double?
+    var longitude: Double?
     var tagsJson: String
     var category: String
     var mood: String
@@ -47,6 +91,17 @@ struct LifeRecord: Identifiable, Codable {
     var deletedAt: String?
 }
 
+struct MediaAsset: Identifiable, Codable {
+    var id: String
+    var recordId: String?
+    var mediaType: String
+    var fileName: String
+    var fileSize: Int64
+    var sha256: String
+    var localPath: String
+    var createdAt: String
+}
+
 struct AIAnnotation: Identifiable, Codable {
     var id: String
     var targetId: String
@@ -55,6 +110,15 @@ struct AIAnnotation: Identifiable, Codable {
     var suggestedCategory: String
     var suggestedTagsJson: String
     var modelName: String
+    var createdAt: String
+}
+
+struct AIMemoryItem: Identifiable, Codable {
+    var id: String
+    var memoryType: String
+    var title: String
+    var content: String
+    var userConfirmed: Bool
     var createdAt: String
 }
 
