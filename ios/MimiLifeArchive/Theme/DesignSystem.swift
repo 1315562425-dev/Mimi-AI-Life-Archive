@@ -11,7 +11,8 @@ enum MimiTheme {
 
     static let forestGreen = Color(red: 30/255, green: 77/255, blue: 59/255)   // #1E4D3B
     static let softGreen = Color(red: 235/255, green: 242/255, blue: 238/255)  // #EBF2EE
-    static let warmAmber = Color(red: 217/255, green: 138/255, blue: 78/255)   // #D98A4E
+    static let warmAmber = Color(red: 217/255, green: 154/255, blue: 91/255)   // #D99A5B
+    static let warmAmberSoft = Color(red: 253/255, green: 243/255, blue: 231/255) // #FDF3E7
     static let cobalt = Color(red: 0.20, green: 0.46, blue: 0.80)
 
     static let titleInk = Color(red: 24/255, green: 36/255, blue: 30/255)      // #18241E
@@ -192,16 +193,16 @@ struct MimiTabBar: View {
 
     private let items: [MimiTabItem] = [
         MimiTabItem(id: 0, title: "首页", icon: "house", activeIcon: "house.fill"),
-        MimiTabItem(id: 1, title: "记录", icon: "photo.on.rectangle", activeIcon: "photo.on.rectangle.angled"),
+        MimiTabItem(id: 1, title: "记录", icon: "list.bullet.rectangle", activeIcon: "list.bullet.rectangle.fill"),
         MimiTabItem(id: 2, title: "AI 人生", icon: "sparkles", activeIcon: "sparkles"),
-        MimiTabItem(id: 3, title: "数据", icon: "building.columns", activeIcon: "building.columns.fill"),
-        MimiTabItem(id: 4, title: "我的", icon: "person.crop.circle", activeIcon: "person.crop.circle.fill")
+        MimiTabItem(id: 3, title: "数据", icon: "chart.bar", activeIcon: "chart.bar.fill"),
+        MimiTabItem(id: 4, title: "我的", icon: "person", activeIcon: "person.fill")
     ]
 
     var body: some View {
         let accent = settings.visualTheme.accentColor
         let activePill = settings.visualTheme.softAccentBackground
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             ForEach(items) { item in
                 let active = selectedTab == item.id
                 Button {
@@ -209,38 +210,36 @@ struct MimiTabBar: View {
                         selectedTab = item.id
                     }
                 } label: {
-                    VStack(spacing: 4) {
-                        ZStack {
-                            if active {
-                                Capsule()
-                                    .fill(activePill)
-                                    .frame(width: 48, height: 30)
-                                    .matchedGeometryEffect(id: "ACTIVE_TAB_BG", in: tabNamespace)
-                            }
-                            Image(systemName: active ? item.activeIcon : item.icon)
-                                .font(.system(size: 17, weight: active ? .semibold : .regular))
-                                .foregroundStyle(active ? accent : .secondary)
-                        }
+                    VStack(spacing: 3) {
+                        Image(systemName: active ? item.activeIcon : item.icon)
+                            .font(.system(size: 18, weight: active ? .semibold : .regular))
+                            .foregroundStyle(active ? accent : .secondary)
                         Text(item.title)
-                            .font(.system(size: 10.5, weight: active ? .bold : .medium))
+                            .font(.system(size: 10, weight: active ? .bold : .medium))
                             .foregroundStyle(active ? accent : .secondary)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
+                    .background {
+                        if active {
+                            Capsule()
+                                .fill(activePill)
+                                .matchedGeometryEffect(id: "ACTIVE_TAB_BG", in: tabNamespace)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
         .background(.ultraThinMaterial)
-        .background(settings.visualTheme.pageBackground.opacity(0.75))
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(MimiTheme.cardBorder)
-                .frame(height: 0.5)
-        }
+        .background(settings.visualTheme.pageBackground.opacity(0.85))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(MimiTheme.cardBorder, lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.08), radius: 16, x: 0, y: 6)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 4)
     }
 }
 

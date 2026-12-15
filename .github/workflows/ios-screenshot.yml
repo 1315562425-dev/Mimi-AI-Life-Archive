@@ -1,0 +1,56 @@
+name: Capture iOS Simulator Screenshot
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/MimiLifeArchive/**"
+      - ".github/workflows/ios-screenshot.yml"
+
+jobs:
+  screenshot:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project and build for Simulator
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project MimiLifeArchive.xcodeproj \
+            -scheme MimiLifeArchive \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Boot Simulator, Launch App, and Capture Real Screenshot
+        working-directory: ios
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 15 Pro Max|iPhone 16 Pro Max|iPhone 15" | head -n 1 | grep -oE "[A-F0-9-]{36}")
+          echo "Using Simulator UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP_PATH=$(find build-sim -name "MimiLifeArchive.app" | head -n 1)
+          xcrun simctl install "$UDID" "$APP_PATH"
+          xcrun simctl launch "$UDID" com.mimi.lifearchive
+          sleep 4
+          mkdir -p screenshots
+          xcrun simctl io "$UDID" screenshot screenshots/home_screen.png
+          ls -lh screenshots/home_screen.png
+
+      - name: Upload Real Simulator Screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mimi-iOS-Home-Screenshot
+          path: ios/screenshots/home_screen.png
+          if-no-files-found: error
