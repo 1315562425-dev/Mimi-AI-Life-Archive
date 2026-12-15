@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   screenshot:
-    runs-on: macos-15-intel
+    runs-on: macos-14
     outputs:
       code_failed: ${{ steps.mark_code_failure.outputs.code_failed }}
 
@@ -87,7 +87,7 @@ jobs:
 
   retry-on-infra-failure:
     needs: screenshot
-    if: ${{ failure() && needs.screenshot.outputs.code_failed != 'true' && fromJSON(github.run_attempt) < 6 }}
+    if: ${{ !cancelled() && (failure() || needs.screenshot.result == 'cancelled') && needs.screenshot.outputs.code_failed != 'true' && fromJSON(github.run_attempt) < 6 }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
