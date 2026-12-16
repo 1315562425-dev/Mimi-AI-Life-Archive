@@ -764,9 +764,10 @@ final class DatabaseManager: ObservableObject {
 
     // MARK: - Records CRUD
     @discardableResult
-    func addRecord(type: RecordType, title: String, content: String, location: String, latitude: Double? = nil, longitude: Double? = nil, category: String, mood: String, isPrivate: Bool = false, passphrase: String = "", attachmentIds: [String] = []) -> String? {
+    func addRecord(type: RecordType, title: String, content: String, location: String, latitude: Double? = nil, longitude: Double? = nil, category: String, mood: String, isPrivate: Bool = false, passphrase: String = "", occurredAt: Date? = nil, attachmentIds: [String] = []) -> String? {
         let id = UUID().uuidString
         let now = Self.nowISO()
+        let occurredISO = occurredAt.map { ISO8601DateFormatter().string(from: $0) } ?? now
         let syncVer = nextSyncVersion()
         var storedTitle = title
         var storedContent = content
@@ -791,7 +792,7 @@ final class DatabaseManager: ObservableObject {
             sqlite3_bind_text(stmt, 2, type.rawValue, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 3, storedTitle, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 4, storedContent, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 5, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, occurredISO, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 6, location, -1, SQLITE_TRANSIENT)
             if let lat = latitude { sqlite3_bind_double(stmt, 7, lat) } else { sqlite3_bind_null(stmt, 7) }
             if let lon = longitude { sqlite3_bind_double(stmt, 8, lon) } else { sqlite3_bind_null(stmt, 8) }
@@ -927,10 +928,14 @@ final class DatabaseManager: ObservableObject {
         return nil
     }
 
-    func updateRecord(id: String, title: String, content: String, location: String, category: String, mood: String) {
+    func updateRecord(id: String, title: String, content: String, location: String, category: String, mood: String, occurredAt: Date? = nil, attachmentIds: [String]? = nil) {
         let now = Self.nowISO()
         let checksum = Self.sha256("\(id)|\(title)|\(content)|\(now)")
-        let sql = "UPDATE records SET title = ?, content = ?, location_name = ?, category = ?, mood = ?, version = version + 1, sync_version = ?, checksum = ?, updated_at = ? WHERE id = ?"
+        let occurredISO = occurredAt.map { ISO8601DateFormatter().string(from: $0) }
+        let sql = occurredISO != nil
+            ? "UPDATE records SET title = ?, content = ?, location_name = ?, category = ?, mood = ?, occurred_at = ?, version = version + 1, sync_version = ?, checksum = ?, updated_at = ? WHERE id = ?"
+            : "UPDATE records SET title = ?, content = ?, location_name = ?, category = ?, mood = ?, version = version + 1, sync_version = ?, checksum = ?, updated_at = ? WHERE id = ?"
+        execSQL("BEGIN IMMEDIATE TRANSACTION;")
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, title, -1, SQLITE_TRANSIENT)
@@ -938,14 +943,34 @@ final class DatabaseManager: ObservableObject {
             sqlite3_bind_text(stmt, 3, location, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 4, category, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 5, mood, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(stmt, 6, Int32(nextSyncVersion()))
-            sqlite3_bind_text(stmt, 7, checksum, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 9, id, -1, SQLITE_TRANSIENT)
+            if let occ = occurredISO {
+                sqlite3_bind_text(stmt, 6, occ, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+                sqlite3_bind_text(stmt, 8, checksum, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 9, now, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 10, id, -1, SQLITE_TRANSIENT)
+            } else {
+                sqlite3_bind_int(stmt, 6, Int32(nextSyncVersion()))
+                sqlite3_bind_text(stmt, 7, checksum, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(stmt, 9, id, -1, SQLITE_TRANSIENT)
+            }
             sqlite3_step(stmt)
         }
         sqlite3_finalize(stmt)
-        loadRecords()
+        if let attachmentIds {
+            for aid in attachmentIds {
+                var bindStmt: OpaquePointer?
+                if sqlite3_prepare_v2(db, "UPDATE media_assets SET record_id = ? WHERE id = ?", -1, &bindStmt, nil) == SQLITE_OK {
+                    sqlite3_bind_text(bindStmt, 1, id, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(bindStmt, 2, aid, -1, SQLITE_TRANSIENT)
+                    sqlite3_step(bindStmt)
+                }
+                sqlite3_finalize(bindStmt)
+            }
+        }
+        execSQL("COMMIT;")
+        reloadAll()
     }
 
     func applyPulledRecord(_ payload: [String: Any]) {

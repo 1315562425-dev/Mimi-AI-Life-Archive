@@ -1,6 +1,13 @@
 import SwiftUI
+import UIKit
 
-// MARK: - 1. MimiTheme (Warm Editorial & Soft UI Design Tokens)
+extension Color {
+    static func adaptive(light: UIColor, dark: UIColor) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
+}
+
+// MARK: - 1. MimiTheme (Warm Editorial Light & Midnight Study Dark Adaptive Design Tokens)
 enum MimiTheme {
     @MainActor static var current: MimiVisualTheme { SettingsStore.shared.visualTheme }
     @MainActor static var accent: Color { current.accentColor }
@@ -9,18 +16,55 @@ enum MimiTheme {
     @MainActor static var cardBackground: Color { current.cardBackground }
     @MainActor static var elevatedSurface: Color { current.elevatedSurface }
 
-    static let forestGreen = Color(red: 30/255, green: 77/255, blue: 59/255)   // #1E4D3B
-    static let softGreen = Color(red: 235/255, green: 242/255, blue: 238/255)  // #EBF2EE
-    static let warmAmber = Color(red: 217/255, green: 154/255, blue: 91/255)   // #D99A5B
-    static let warmAmberSoft = Color(red: 253/255, green: 243/255, blue: 231/255) // #FDF3E7
+    static let adaptivePageBg = Color.adaptive(
+        light: UIColor(red: 247/255, green: 246/255, blue: 242/255, alpha: 1), // #F7F6F2
+        dark: UIColor(red: 17/255, green: 22/255, blue: 19/255, alpha: 1)     // #111613
+    )
+    static let adaptiveCardBg = Color.adaptive(
+        light: UIColor(red: 1, green: 1, blue: 1, alpha: 1),                  // #FFFFFF
+        dark: UIColor(red: 26/255, green: 33/255, blue: 29/255, alpha: 1)     // #1A211D
+    )
+    static let adaptiveElevatedBg = Color.adaptive(
+        light: UIColor(red: 232/255, green: 240/255, blue: 235/255, alpha: 1), // #E8F0EB
+        dark: UIColor(red: 36/255, green: 46/255, blue: 40/255, alpha: 1)      // #242E28
+    )
+
+    static let forestGreen = Color.adaptive(
+        light: UIColor(red: 30/255, green: 77/255, blue: 59/255, alpha: 1),   // #1E4D3B
+        dark: UIColor(red: 61/255, green: 139/255, blue: 108/255, alpha: 1)   // #3D8B6C
+    )
+    static let softGreen = adaptiveElevatedBg
+    static let warmAmber = Color.adaptive(
+        light: UIColor(red: 217/255, green: 154/255, blue: 91/255, alpha: 1), // #D99A5B
+        dark: UIColor(red: 224/255, green: 166/255, blue: 107/255, alpha: 1)  // #E0A66B
+    )
+    static let warmAmberSoft = Color.adaptive(
+        light: UIColor(red: 253/255, green: 243/255, blue: 231/255, alpha: 1), // #FDF3E7
+        dark: UIColor(red: 56/255, green: 43/255, blue: 30/255, alpha: 1)     // Warm dark amber tint
+    )
     static let cobalt = Color(red: 0.20, green: 0.46, blue: 0.80)
 
-    static let titleInk = Color(red: 24/255, green: 36/255, blue: 30/255)      // #18241E
-    static let bodyInk = Color(red: 58/255, green: 71/255, blue: 64/255)       // #3A4740
-    static let mutedInk = Color(red: 122/255, green: 135/255, blue: 128/255)   // #7A8780
+    static let titleInk = Color.adaptive(
+        light: UIColor(red: 24/255, green: 36/255, blue: 30/255, alpha: 1),   // #18241E
+        dark: UIColor(red: 234/255, green: 236/255, blue: 233/255, alpha: 1)  // #EAECE9
+    )
+    static let bodyInk = Color.adaptive(
+        light: UIColor(red: 58/255, green: 71/255, blue: 64/255, alpha: 1),   // #3A4740
+        dark: UIColor(red: 184/255, green: 194/255, blue: 188/255, alpha: 1)  // #B8C2BC
+    )
+    static let mutedInk = Color.adaptive(
+        light: UIColor(red: 135/255, green: 145/255, blue: 138/255, alpha: 1), // #87918A
+        dark: UIColor(red: 115/255, green: 128/255, blue: 121/255, alpha: 1)   // #738079
+    )
 
-    static let cardBorder = Color(red: 45/255, green: 62/255, blue: 53/255).opacity(0.06)
-    static let cardShadow = Color(red: 28/255, green: 43/255, blue: 35/255).opacity(0.04)
+    static let cardBorder = Color.adaptive(
+        light: UIColor(red: 45/255, green: 62/255, blue: 53/255, alpha: 0.07),
+        dark: UIColor(red: 234/255, green: 236/255, blue: 233/255, alpha: 0.08)
+    )
+    static let cardShadow = Color.adaptive(
+        light: UIColor(red: 28/255, green: 43/255, blue: 35/255, alpha: 0.04),
+        dark: UIColor(red: 0, green: 0, blue: 0, alpha: 0.28)
+    )
 
     static let heroCorner: CGFloat = 22
     static let cardCorner: CGFloat = 20

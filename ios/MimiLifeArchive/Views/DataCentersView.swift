@@ -106,7 +106,7 @@ struct DataCentersView: View {
                                     if let firstPhoto = db.mediaAssets.first {
                                         MediaThumbView(asset: firstPhoto, width: 136, height: 102)
                                             .padding(4)
-                                            .background(Color.white)
+                                            .background(MimiTheme.cardBackground)
                                             .clipShape(RoundedRectangle(cornerRadius: 12))
                                             .shadow(color: Color.black.opacity(0.08), radius: 6, x: 0, y: 3)
                                             .rotationEffect(.degrees(-2))

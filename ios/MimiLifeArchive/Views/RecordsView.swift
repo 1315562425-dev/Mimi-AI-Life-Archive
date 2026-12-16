@@ -186,7 +186,7 @@ struct RecordsView: View {
                 }
             }
             .sheet(isPresented: $showComposer) {
-                composerSheet
+                RecordEditorView()
             }
             .fullScreenCover(item: $fullscreenAsset) { asset in
                 let idx = db.mediaAssets.firstIndex(where: { $0.id == asset.id }) ?? 0
@@ -828,15 +828,13 @@ struct RecordsView: View {
 
 struct RecordDetailView: View {
     @EnvironmentObject var db: DatabaseManager
+    @EnvironmentObject var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
     let record: LifeRecord
 
-    @State private var isEditing = false
-    @State private var editTitle = ""
-    @State private var editContent = ""
-    @State private var editLocation = ""
-    @State private var editCategory = ""
-    @State private var editMood = ""
+    @State private var showEditor = false
+    @State private var galleryIndex = 0
+    @State private var fullscreenAsset: MediaAsset? = nil
     @State private var unlockPass = ""
     @State private var unlockedContent: String?
     @State private var unlockError = ""
@@ -844,186 +842,305 @@ struct RecordDetailView: View {
     @State private var organizing = false
     @State private var showDetailDeleteConfirm = false
 
+    private var currentRecord: LifeRecord {
+        db.records.first(where: { $0.id == record.id }) ?? record
+    }
+
+    private var boundMedia: [MediaAsset] {
+        db.mediaForRecord(id: currentRecord.id)
+    }
+
+    private var visualMedia: [MediaAsset] {
+        boundMedia.filter { $0.mediaType == "photo" || $0.mediaType == "video" }
+    }
+
+    private var audioMedia: [MediaAsset] {
+        boundMedia.filter { $0.mediaType == "audio" }
+    }
+
+    private var parsedTags: [String] {
+        guard let data = currentRecord.tagsJson.data(using: .utf8),
+              let arr = try? JSONDecoder().decode([String].self, from: data) else {
+            return []
+        }
+        return arr.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private var editorialDateString: String {
+        let iso = ISO8601DateFormatter()
+        let date = iso.date(from: currentRecord.occurredAt) ?? Date()
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy年M月d日 · EEEE"
+        return f.string(from: date)
+    }
+
+    private var timeString: String {
+        let raw = String(currentRecord.occurredAt.dropFirst(11).prefix(5))
+        return raw.isEmpty ? "00:00" : raw
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if isEditing {
-                    MimiCard {
-                        VStack(spacing: 12) {
-                            MimiInput(placeholder: "标题", text: $editTitle)
-                            TextEditor(text: $editContent)
-                                .frame(minHeight: 160)
-                                .padding(8)
-                                .background(MimiTheme.elevatedSurface)
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                            MimiInput(placeholder: "地点", text: $editLocation)
-                            MimiInput(placeholder: "分类", text: $editCategory)
-                            MimiInput(placeholder: "心情", text: $editMood)
-                            MimiButton(title: "保存新版本", systemImage: "checkmark.circle.fill") {
-                                db.updateRecord(id: record.id, title: editTitle, content: editContent, location: editLocation, category: editCategory, mood: editMood)
-                                isEditing = false
-                                dismiss()
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 20) {
+                // 1. 头部影像画廊（有照片/视频才展示，保留原始比例不裁切主体）
+                if !visualMedia.isEmpty {
+                    ZStack(alignment: .topTrailing) {
+                        TabView(selection: $galleryIndex) {
+                            ForEach(Array(visualMedia.enumerated()), id: \.element.id) { idx, asset in
+                                Button {
+                                    fullscreenAsset = asset
+                                } label: {
+                                    ZStack {
+                                        MimiTheme.elevatedSurface.opacity(0.45)
+                                        if asset.mediaType == "video" {
+                                            ZStack {
+                                                MediaThumbView(asset: asset, width: .infinity, height: 300)
+                                                Image(systemName: "play.circle.fill")
+                                                    .font(.system(size: 46))
+                                                    .foregroundStyle(.white.opacity(0.92))
+                                                    .shadow(radius: 8)
+                                            }
+                                        } else if let img = UIImage(contentsOfFile: asset.localPath) {
+                                            Image(uiImage: img)
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(maxWidth: .infinity, maxHeight: 360)
+                                        } else {
+                                            MediaThumbView(asset: asset, width: .infinity, height: 240)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .frame(minHeight: 220, maxHeight: 360)
+                                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .tag(idx)
                             }
                         }
+                        .tabViewStyle(.page(indexDisplayMode: .never))
+                        .frame(height: 320)
+
+                        Text("\(min(galleryIndex + 1, visualMedia.count)) / \(visualMedia.count)")
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(Capsule())
+                            .padding(12)
                     }
-                } else {
-                    // Immersive Editorial Header
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(record.category)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(MimiTheme.cardBorder, lineWidth: 1))
+                }
+
+                // 2. 杂志排版：衬线体日期 + 元信息胶囊
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(editorialDateString)
+                        .font(.system(.subheadline, design: .serif).weight(.medium))
+                        .foregroundStyle(MimiTheme.mutedInk)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Label(timeString, systemImage: "clock")
+                                .font(.caption.monospacedDigit().weight(.medium))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(MimiTheme.elevatedSurface)
+                                .foregroundStyle(MimiTheme.bodyInk)
+                                .clipShape(Capsule())
+
+                            if !currentRecord.locationName.isEmpty {
+                                Label(currentRecord.locationName, systemImage: "mappin.and.ellipse")
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(MimiTheme.elevatedSurface)
+                                    .foregroundStyle(MimiTheme.bodyInk)
+                                    .clipShape(Capsule())
+                            }
+
+                            Text(currentRecord.category)
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 5)
                                 .background(MimiTheme.accentSoft)
                                 .foregroundStyle(MimiTheme.accent)
                                 .clipShape(Capsule())
-                            Text("v\(record.version)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Button {
-                                db.toggleFavorite(id: record.id, current: record.isFavorite)
-                            } label: {
-                                Image(systemName: record.isFavorite ? "star.fill" : "star")
-                                    .foregroundStyle(record.isFavorite ? MimiTheme.warmAmber : .secondary)
+
+                            if !currentRecord.mood.isEmpty {
+                                Text(currentRecord.mood)
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(MimiTheme.warmAmberSoft)
+                                    .foregroundStyle(MimiTheme.warmAmber)
+                                    .clipShape(Capsule())
                             }
-                        }
-
-                        Text(record.title.isEmpty ? "生活片段" : record.title)
-                            .font(.title.bold())
-
-                        HStack(spacing: 12) {
-                            Label(String(record.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "), systemImage: "calendar")
-                            if !record.locationName.isEmpty {
-                                Label(record.locationName, systemImage: "mappin.and.ellipse")
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
-
-                    MimiCard {
-                        Text(unlockedContent ?? record.content)
-                            .font(.body)
-                            .lineSpacing(6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
-                    let boundMedia = db.mediaForRecord(id: record.id)
-                    if !boundMedia.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("关联媒体附件 (\(boundMedia.count))")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
-                                    ForEach(boundMedia) { asset in
-                                        NavigationLink {
-                                            FullscreenMediaGalleryViewer(
-                                                assets: boundMedia,
-                                                currentIndex: boundMedia.firstIndex(where: { $0.id == asset.id }) ?? 0
-                                            )
-                                        } label: {
-                                            MediaThumbView(asset: asset, width: 110, height: 110)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if record.isPrivate && unlockedContent == nil, let payload = record.encryptedPayload {
-                        MimiCard(style: .tinted) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("私密记录已加密")
-                                    .font(.headline)
-                                MimiInput(placeholder: "输入解锁密码", text: $unlockPass, systemImage: "lock", isSecure: true)
-                                MimiButton(title: "解密查看", systemImage: "lock.open") {
-                                    if let plain = try? SecurityManager.decrypt(payload: payload, password: unlockPass) {
-                                        unlockedContent = plain
-                                        unlockError = ""
-                                    } else {
-                                        unlockError = "密码错误"
-                                    }
-                                }
-                                if !unlockError.isEmpty {
-                                    Text(unlockError).font(.caption).foregroundStyle(.red)
-                                }
-                            }
-                        }
-                    }
-
-                    if !record.isPrivate {
-                        MimiCard(style: .tinted) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                MimiSectionHeader(title: "AI 智能整理", subtitle: "独立保存建议，绝不覆盖原文", systemImage: "sparkles")
-                                MimiButton(title: organizing ? "正在分析..." : "生成标题、摘要与分类建议", variant: .secondary, isDisabled: organizing) {
-                                    Task {
-                                        organizing = true
-                                        await AIService.shared.organizeRecord(record, db: db)
-                                        annotations = db.annotationsForRecord(id: record.id)
-                                        organizing = false
-                                    }
-                                }
-                                ForEach(annotations) { ann in
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Divider()
-                                        Text("建议标题：\(ann.generatedTitle)").font(.subheadline.bold())
-                                        Text("摘要：\(ann.summary)").font(.caption).foregroundStyle(.secondary)
-                                        Button("确认应用到档案") {
-                                            db.updateRecord(id: record.id, title: ann.generatedTitle, content: record.content, location: record.locationName, category: ann.suggestedCategory, mood: record.mood)
-                                            dismiss()
-                                        }
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(MimiTheme.accent)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    HStack(spacing: 12) {
-                        if !record.isPrivate {
-                            MimiButton(title: "编辑记录", systemImage: "pencil", variant: .secondary) {
-                                editTitle = record.title
-                                editContent = record.content
-                                editLocation = record.locationName
-                                editCategory = record.category
-                                editMood = record.mood
-                                isEditing = true
-                            }
-                        }
-                        MimiButton(title: "移入回收站", systemImage: "trash", variant: .ghost) {
-                            db.softDeleteRecord(id: record.id)
-                            dismiss()
                         }
                     }
                 }
+
+                // 3. 标题与正文（24pt Semibold + 16pt Regular, lineSpacing 7, 长按可复制）
+                VStack(alignment: .leading, spacing: 14) {
+                    if !currentRecord.title.isEmpty {
+                        Text(currentRecord.title)
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(MimiTheme.titleInk)
+                            .textSelection(.enabled)
+                    }
+
+                    Text(unlockedContent ?? currentRecord.content)
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundStyle(MimiTheme.bodyInk)
+                        .lineSpacing(7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+
+                // 4. 嵌入式语音播放卡片
+                if !audioMedia.isEmpty {
+                    VStack(spacing: 10) {
+                        ForEach(audioMedia) { audio in
+                            RecordAudioPlayerCard(asset: audio)
+                        }
+                    }
+                }
+
+                // 5. 私密记录解锁卡
+                if currentRecord.isPrivate && unlockedContent == nil, let payload = currentRecord.encryptedPayload {
+                    MimiCard(style: .tinted) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("私密记录已加密")
+                                .font(.headline)
+                                .foregroundStyle(MimiTheme.titleInk)
+                            MimiInput(placeholder: "输入解锁密码", text: $unlockPass, systemImage: "lock", isSecure: true)
+                            MimiButton(title: "解密查看", systemImage: "lock.open") {
+                                if let plain = try? SecurityManager.decrypt(payload: payload, password: unlockPass) {
+                                    unlockedContent = plain
+                                    unlockError = ""
+                                } else {
+                                    unlockError = "密码错误"
+                                }
+                            }
+                            if !unlockError.isEmpty {
+                                Text(unlockError).font(.caption).foregroundStyle(.red)
+                            }
+                        }
+                    }
+                }
+
+                // 6. AI 记忆线索脚注（仅当存在真实提取的数据时展示；未整理时保留轻量入口）
+                if !annotations.isEmpty || !parsedTags.isEmpty {
+                    MimiCard(style: .tinted, padding: 16) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "sparkles")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(MimiTheme.warmAmber)
+                                Text("AI 整理的记忆线索")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(MimiTheme.titleInk)
+                            }
+
+                            if let latest = annotations.first {
+                                if !latest.summary.isEmpty {
+                                    Text(latest.summary)
+                                        .font(.caption)
+                                        .foregroundStyle(MimiTheme.bodyInk)
+                                        .lineSpacing(4)
+                                }
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        if !currentRecord.locationName.isEmpty {
+                                            Label(currentRecord.locationName, systemImage: "mappin")
+                                                .font(.caption2)
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 4)
+                                                .background(MimiTheme.cardBackground)
+                                                .foregroundStyle(MimiTheme.bodyInk)
+                                                .clipShape(Capsule())
+                                        }
+                                        if !latest.suggestedCategory.isEmpty {
+                                            Label(latest.suggestedCategory, systemImage: "tag")
+                                                .font(.caption2)
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 4)
+                                                .background(MimiTheme.cardBackground)
+                                                .foregroundStyle(MimiTheme.accent)
+                                                .clipShape(Capsule())
+                                        }
+                                        ForEach(parsedTags, id: \.self) { tag in
+                                            Text("#\(tag)")
+                                                .font(.caption2)
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 4)
+                                                .background(MimiTheme.cardBackground)
+                                                .foregroundStyle(MimiTheme.bodyInk)
+                                                .clipShape(Capsule())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if !currentRecord.isPrivate {
+                    Button {
+                        Task {
+                            organizing = true
+                            await AIService.shared.organizeRecord(currentRecord, db: db)
+                            annotations = db.annotationsForRecord(id: currentRecord.id)
+                            organizing = false
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if organizing {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "sparkles")
+                                    .foregroundStyle(MimiTheme.warmAmber)
+                            }
+                            Text(organizing ? "正在提取记忆线索..." : "使用 AI 提取记忆线索（不覆盖原文）")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(MimiTheme.bodyInk)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption2)
+                                .foregroundStyle(MimiTheme.mutedInk)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(MimiTheme.cardBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(MimiTheme.cardBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(organizing)
+                }
             }
-            .padding(18)
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 40)
         }
-        .background(MimiTheme.pageBackground)
-        .navigationTitle("记忆详情")
+        .background(MimiTheme.pageBackground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    db.toggleFavorite(id: currentRecord.id, current: currentRecord.isFavorite)
+                } label: {
+                    Image(systemName: currentRecord.isFavorite ? "star.fill" : "star")
+                        .foregroundStyle(currentRecord.isFavorite ? MimiTheme.warmAmber : MimiTheme.bodyInk)
+                }
+
                 Menu {
-                    if !record.isPrivate {
+                    if !currentRecord.isPrivate {
                         Button {
-                            editTitle = record.title
-                            editContent = record.content
-                            editLocation = record.locationName
-                            editCategory = record.category
-                            editMood = record.mood
-                            isEditing = true
+                            showEditor = true
                         } label: {
                             Label("编辑记录", systemImage: "pencil")
                         }
-                    }
-                    Button {
-                        db.toggleFavorite(id: record.id, current: record.isFavorite)
-                    } label: {
-                        Label(record.isFavorite ? "取消收藏" : "加入收藏", systemImage: record.isFavorite ? "star.slash" : "star")
                     }
                     Button(role: .destructive) {
                         showDetailDeleteConfirm = true
@@ -1031,16 +1148,26 @@ struct RecordDetailView: View {
                         Label("删除记录", systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MimiTheme.bodyInk)
+                        .frame(width: 32, height: 32)
                 }
             }
         }
+        .sheet(isPresented: $showEditor) {
+            RecordEditorView(editingRecord: currentRecord)
+        }
+        .fullScreenCover(item: $fullscreenAsset) { asset in
+            let idx = visualMedia.firstIndex(where: { $0.id == asset.id }) ?? 0
+            FullscreenMediaGalleryViewer(assets: visualMedia, currentIndex: idx)
+        }
         .mimiDeleteConfirmation(isPresented: $showDetailDeleteConfirm, isPermanent: false) {
-            db.softDeleteRecord(id: record.id)
+            _ = db.softDeleteRecord(id: currentRecord.id)
             dismiss()
         }
         .onAppear {
-            annotations = db.annotationsForRecord(id: record.id)
+            annotations = db.annotationsForRecord(id: currentRecord.id)
         }
     }
 }

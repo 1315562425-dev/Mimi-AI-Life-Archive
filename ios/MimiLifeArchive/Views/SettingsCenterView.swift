@@ -323,14 +323,21 @@ struct SettingsAppearanceView: View {
     @EnvironmentObject var settings: SettingsStore
     var body: some View {
         Form {
-            Section("四大全局视觉主题") {
+            Section("外观模式") {
+                Picker("深浅模式", selection: $settings.appearanceMode) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+            Section("全局视觉风格") {
                 Picker("选择主题", selection: $settings.visualTheme) {
                     ForEach(MimiVisualTheme.allCases) { theme in
                         Text(theme.rawValue).tag(theme)
                     }
                 }
                 .pickerStyle(.inline)
-                Toggle("跟随系统深浅模式", isOn: $settings.followSystemAppearance)
             }
             Section("交互与动效") {
                 Toggle("启用流畅过渡动画", isOn: $settings.enableAnimations)

@@ -1,7 +1,21 @@
 import SwiftUI
 
+enum AppearanceMode: String, CaseIterable, Identifiable, Codable {
+    case system = "跟随系统"
+    case light = "浅色"
+    case dark = "深色"
+    var id: String { rawValue }
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
 enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
-    case lightEditorial = "高级浅色"
+    case lightEditorial = "默认书房 (自适应)"
     case darkMuseum = "深色博物馆"
     case futureTech = "未来科技"
     case warmLife = "温暖生活"
@@ -10,14 +24,15 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var preferredScheme: ColorScheme? {
         switch self {
-        case .lightEditorial, .warmLife: return .light
+        case .lightEditorial: return nil
+        case .warmLife: return .light
         case .darkMuseum, .futureTech: return .dark
         }
     }
 
     var accentColor: Color {
         switch self {
-        case .lightEditorial: return Color(red: 30/255, green: 77/255, blue: 59/255) // #1E4D3B
+        case .lightEditorial: return MimiTheme.forestGreen
         case .darkMuseum: return Color(red: 0.83, green: 0.69, blue: 0.42)
         case .futureTech: return Color(red: 0.22, green: 0.74, blue: 0.97)
         case .warmLife: return Color(red: 0.78, green: 0.35, blue: 0.20)
@@ -26,14 +41,14 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var softAccentBackground: Color {
         switch self {
-        case .lightEditorial: return Color(red: 235/255, green: 242/255, blue: 238/255) // #EBF2EE
+        case .lightEditorial: return MimiTheme.adaptiveElevatedBg
         default: return accentColor.opacity(0.14)
         }
     }
 
     var pageBackground: Color {
         switch self {
-        case .lightEditorial: return Color(red: 247/255, green: 246/255, blue: 242/255) // #F7F6F2
+        case .lightEditorial: return MimiTheme.adaptivePageBg
         case .darkMuseum: return Color(red: 0.05, green: 0.055, blue: 0.065)
         case .futureTech: return Color(red: 0.03, green: 0.05, blue: 0.10)
         case .warmLife: return Color(red: 0.98, green: 0.95, blue: 0.91)
@@ -42,7 +57,7 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var cardBackground: Color {
         switch self {
-        case .lightEditorial: return Color.white // #FFFFFF
+        case .lightEditorial: return MimiTheme.adaptiveCardBg
         case .darkMuseum: return Color(red: 0.11, green: 0.115, blue: 0.13)
         case .futureTech: return Color(red: 0.08, green: 0.11, blue: 0.19)
         case .warmLife: return Color(red: 1.0, green: 0.985, blue: 0.965)
@@ -51,7 +66,7 @@ enum MimiVisualTheme: String, CaseIterable, Identifiable, Codable {
 
     var elevatedSurface: Color {
         switch self {
-        case .lightEditorial: return Color(red: 235/255, green: 242/255, blue: 238/255).opacity(0.65)
+        case .lightEditorial: return MimiTheme.adaptiveElevatedBg
         case .darkMuseum: return Color(red: 0.16, green: 0.17, blue: 0.19)
         case .futureTech: return Color(red: 0.12, green: 0.16, blue: 0.27)
         case .warmLife: return Color(red: 0.95, green: 0.90, blue: 0.85)
@@ -66,6 +81,12 @@ final class SettingsStore: ObservableObject {
     // Theme & Appearance
     @Published var visualTheme: MimiVisualTheme {
         didSet { UserDefaults.standard.set(visualTheme.rawValue, forKey: "mimi_v5_theme") }
+    }
+    @Published var appearanceMode: AppearanceMode {
+        didSet {
+            UserDefaults.standard.set(appearanceMode.rawValue, forKey: "mimi_v5_appearance_mode")
+            followSystemAppearance = (appearanceMode == .system)
+        }
     }
     @Published var followSystemAppearance: Bool {
         didSet { UserDefaults.standard.set(followSystemAppearance, forKey: "mimi_v5_follow_sys") }
@@ -158,7 +179,10 @@ final class SettingsStore: ObservableObject {
     private init() {
         let savedTheme = UserDefaults.standard.string(forKey: "mimi_v5_theme") ?? MimiVisualTheme.lightEditorial.rawValue
         self.visualTheme = MimiVisualTheme(rawValue: savedTheme) ?? .lightEditorial
-        self.followSystemAppearance = UserDefaults.standard.bool(forKey: "mimi_v5_follow_sys")
+        let savedMode = UserDefaults.standard.string(forKey: "mimi_v5_appearance_mode") ?? AppearanceMode.system.rawValue
+        let mode = AppearanceMode(rawValue: savedMode) ?? .system
+        self.appearanceMode = mode
+        self.followSystemAppearance = (mode == .system)
         self.enableAnimations = UserDefaults.standard.object(forKey: "mimi_v5_anims") as? Bool ?? true
         self.defaultTab = UserDefaults.standard.integer(forKey: "mimi_v5_default_tab")
 

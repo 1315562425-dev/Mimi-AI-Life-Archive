@@ -276,11 +276,20 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $showCoverPicker) { DailyCoverPickerSheet() }
-            .sheet(isPresented: $showQuickRecord) { quickRecordSheet }
+            .sheet(isPresented: $showQuickRecord) { RecordEditorView() }
             .mimiDeleteConfirmation(isPresented: $showDeleteConfirm, isPermanent: false) {
                 if let id = pendingDeleteId {
                     db.softDeleteRecord(id: id)
                     pendingDeleteId = nil
+                }
+            }
+            .onAppear {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("--screenshot-detail-demo"), let first = db.records.first {
+                    selectedTimelineRecord = first
+                    showTimelineDetail = true
+                } else if args.contains("--screenshot-editor-demo") {
+                    showQuickRecord = true
                 }
             }
         }

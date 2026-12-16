@@ -7,7 +7,8 @@ struct MimiLifeArchiveApp: App {
     @StateObject private var settings = SettingsStore.shared
 
     var resolvedScheme: ColorScheme? {
-        if settings.followSystemAppearance { return nil }
+        if ProcessInfo.processInfo.arguments.contains("--screenshot-appearance-dark") { return .dark }
+        if let explicit = settings.appearanceMode.colorScheme { return explicit }
         return settings.visualTheme.preferredScheme
     }
 
@@ -30,8 +31,11 @@ struct MimiLifeArchiveApp: App {
                 } else {
                     security.isLocked = false
                 }
-                if ProcessInfo.processInfo.arguments.contains("--screenshot-swipe-demo") && db.records.isEmpty {
-                    db.addRecord(type: .text, title: "公园散步与午后阳光", content: "今天和家人一起去公园散步，记录下这段温暖时光。", location: "西湖公园", category: "日常", mood: "开心")
+                if (ProcessInfo.processInfo.arguments.contains("--screenshot-swipe-demo")
+                    || ProcessInfo.processInfo.arguments.contains("--screenshot-detail-demo")
+                    || ProcessInfo.processInfo.arguments.contains("--screenshot-editor-demo"))
+                    && db.records.isEmpty {
+                    db.addRecord(type: .text, title: "公园散步与午后阳光", content: "今天和家人一起去公园散步，记录下这段温暖时光。湖边的风很轻，树影在草地上慢慢移动，让人觉得时间也跟着慢了下来。", location: "西湖公园", category: "日常", mood: "开心")
                     db.addRecord(type: .text, title: "阅读与思考笔记", content: "整理了今年的目标清单与生活习惯。", location: "书房", category: "成长", mood: "平静")
                 }
             }
