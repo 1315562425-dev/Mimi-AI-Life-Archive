@@ -410,19 +410,23 @@ struct SwipeToDeleteCard<Content: View>: View {
     let content: Content
 
     @State private var dragOffset: CGFloat = 0
+    @State private var didSwipeRecently = false
     private let actionWidth: CGFloat = 84
+    var onTap: (() -> Void)? = nil
 
     init(
         id: String,
         activeSwipeId: Binding<String?>,
         cornerRadius: CGFloat = MimiTheme.cardCorner,
         onDeleteTap: @escaping () -> Void,
+        onTap: (() -> Void)? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.id = id
         self._activeSwipeId = activeSwipeId
         self.cornerRadius = cornerRadius
         self.onDeleteTap = onDeleteTap
+        self.onTap = onTap
         self.content = content()
     }
 
@@ -458,22 +462,44 @@ struct SwipeToDeleteCard<Content: View>: View {
             .buttonStyle(.plain)
             .opacity(currentOffset < -8 ? 1 : 0)
 
-            content
-                .offset(x: currentOffset)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 16, coordinateSpace: .local)
-                        .onChanged { value in
-                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                            if value.translation.width < 0 && activeSwipeId != id {
+            Group {
+                if let onTap = onTap {
+                    Button {
+                        guard !didSwipeRecently, abs(dragOffset) < 2 else { return }
+                        if activeSwipeId == id {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
                                 activeSwipeId = nil
                             }
-                            dragOffset = value.translation.width * 0.85
+                            return
                         }
-                        .onEnded { value in
-                            guard abs(value.translation.width) > abs(value.translation.height) else {
-                                dragOffset = 0
-                                return
+                        if activeSwipeId != nil {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                activeSwipeId = nil
                             }
+                        }
+                        onTap()
+                    } label: {
+                        content
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    content
+                }
+            }
+            .offset(x: currentOffset)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20, coordinateSpace: .local)
+                    .onChanged { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.35 else { return }
+                        didSwipeRecently = true
+                        if value.translation.width < 0 && activeSwipeId != id {
+                            activeSwipeId = nil
+                        }
+                        dragOffset = value.translation.width * 0.85
+                    }
+                    .onEnded { value in
+                        let wasHorizontal = abs(value.translation.width) > abs(value.translation.height) * 1.35
+                        if wasHorizontal {
                             let projected = (activeSwipeId == id ? -actionWidth : 0) + value.predictedEndTranslation.width
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                                 if projected < -actionWidth * 0.45 {
@@ -483,8 +509,16 @@ struct SwipeToDeleteCard<Content: View>: View {
                                 }
                                 dragOffset = 0
                             }
+                        } else {
+                            dragOffset = 0
                         }
-                )
+                        if didSwipeRecently {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                didSwipeRecently = false
+                            }
+                        }
+                    }
+            )
         }
     }
 }

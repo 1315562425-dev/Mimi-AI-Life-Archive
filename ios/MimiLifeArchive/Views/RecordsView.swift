@@ -52,6 +52,8 @@ struct RecordsView: View {
     @State private var mediaToast: String? = nil
     @State private var draftAttachmentIds: [String] = []
     @State private var isProcessingMediaAction = false
+    @State private var selectedRecordForDetail: LifeRecord? = nil
+    @State private var showRecordDetail = false
     @State private var audioRecorder: AVAudioRecorder?
     @State private var isRecording = false
 
@@ -178,6 +180,11 @@ struct RecordsView: View {
                 .padding(.bottom, 18)
             }
             .navigationBarHidden(true)
+            .navigationDestination(isPresented: $showRecordDetail) {
+                if let rec = selectedRecordForDetail {
+                    RecordDetailView(record: rec)
+                }
+            }
             .sheet(isPresented: $showComposer) {
                 composerSheet
             }
@@ -352,68 +359,67 @@ struct RecordsView: View {
                                 SwipeToDeleteCard(id: rec.id, activeSwipeId: $activeSwipeId) {
                                     pendingDeleteId = rec.id
                                     showDeleteConfirm = true
+                                } onTap: {
+                                    selectedRecordForDetail = rec
+                                    showRecordDetail = true
                                 } content: {
-                                    NavigationLink {
-                                        RecordDetailView(record: rec)
-                                    } label: {
-                                        HStack(alignment: .top, spacing: 14) {
-                                            VStack(spacing: 4) {
-                                                Circle()
-                                                    .fill(MimiTheme.accent)
-                                                    .frame(width: 9, height: 9)
-                                                    .padding(.top, 6)
-                                                Rectangle()
-                                                    .fill(MimiTheme.accent.opacity(0.18))
-                                                    .frame(width: 2)
-                                            }
+                                    HStack(alignment: .top, spacing: 14) {
+                                        VStack(spacing: 4) {
+                                            Circle()
+                                                .fill(MimiTheme.accent)
+                                                .frame(width: 9, height: 9)
+                                                .padding(.top, 6)
+                                            Rectangle()
+                                                .fill(MimiTheme.accent.opacity(0.18))
+                                                .frame(width: 2)
+                                        }
 
-                                            MimiCard(padding: 16) {
-                                                VStack(alignment: .leading, spacing: 8) {
-                                                    HStack {
-                                                        Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
-                                                            .font(.caption.weight(.semibold))
-                                                            .foregroundStyle(MimiTheme.accent)
-                                                        Spacer()
-                                                        if rec.isFavorite {
-                                                            Image(systemName: "star.fill")
-                                                                .font(.caption)
-                                                                .foregroundStyle(MimiTheme.warmAmber)
-                                                        }
-                                                        Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                                        MimiCard(padding: 16) {
+                                            VStack(alignment: .leading, spacing: 8) {
+                                                HStack {
+                                                    Label(RecordType(rawValue: rec.recordType)?.displayName ?? rec.recordType, systemImage: RecordType(rawValue: rec.recordType)?.systemImage ?? "doc.text")
+                                                        .font(.caption.weight(.semibold))
+                                                        .foregroundStyle(MimiTheme.accent)
+                                                    Spacer()
+                                                    if rec.isFavorite {
+                                                        Image(systemName: "star.fill")
+                                                            .font(.caption)
+                                                            .foregroundStyle(MimiTheme.warmAmber)
+                                                    }
+                                                    Text(String(rec.occurredAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.tertiary)
+                                                }
+
+                                                if !rec.title.isEmpty {
+                                                    Text(rec.title)
+                                                        .font(.headline)
+                                                        .foregroundStyle(.primary)
+                                                }
+                                                Text(rec.content)
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(3)
+                                                    .multilineTextAlignment(.leading)
+
+                                                HStack(spacing: 8) {
+                                                    Text(rec.category)
+                                                        .font(.caption2.weight(.medium))
+                                                        .padding(.horizontal, 8)
+                                                        .padding(.vertical, 3)
+                                                        .background(MimiTheme.accentSoft)
+                                                        .foregroundStyle(MimiTheme.accent)
+                                                        .clipShape(Capsule())
+                                                    if !rec.locationName.isEmpty {
+                                                        Label(rec.locationName, systemImage: "mappin")
                                                             .font(.caption2)
-                                                            .foregroundStyle(.tertiary)
-                                                    }
-
-                                                    if !rec.title.isEmpty {
-                                                        Text(rec.title)
-                                                            .font(.headline)
-                                                            .foregroundStyle(.primary)
-                                                    }
-                                                    Text(rec.content)
-                                                        .font(.subheadline)
-                                                        .foregroundStyle(.secondary)
-                                                        .lineLimit(3)
-                                                        .multilineTextAlignment(.leading)
-
-                                                    HStack(spacing: 8) {
-                                                        Text(rec.category)
-                                                            .font(.caption2.weight(.medium))
-                                                            .padding(.horizontal, 8)
-                                                            .padding(.vertical, 3)
-                                                            .background(MimiTheme.accentSoft)
-                                                            .foregroundStyle(MimiTheme.accent)
-                                                            .clipShape(Capsule())
-                                                        if !rec.locationName.isEmpty {
-                                                            Label(rec.locationName, systemImage: "mappin")
-                                                                .font(.caption2)
-                                                                .foregroundStyle(.secondary)
-                                                        }
+                                                            .foregroundStyle(.secondary)
                                                     }
                                                 }
                                             }
                                         }
+                                        .contentShape(Rectangle())
                                     }
-                                    .buttonStyle(MimiPressStyle())
                                 }
                             }
                         }

@@ -6,8 +6,12 @@ struct HomeView: View {
     @Binding var selectedTab: Int
 
     @State private var showCoverPicker = false
+    @State private var showCoverActionMenu = false
+    @State private var showCoverFullscreen = false
     @State private var showRemoveCoverConfirm = false
     @State private var coverError: String? = nil
+    @State private var selectedTimelineRecord: LifeRecord? = nil
+    @State private var showTimelineDetail = false
     @State private var showQuickRecord = false
     @State private var quickTitle = ""
     @State private var quickContent = ""
@@ -151,46 +155,46 @@ struct HomeView: View {
                                     SwipeToDeleteCard(id: rec.id, activeSwipeId: $activeSwipeId, cornerRadius: 12) {
                                         pendingDeleteId = rec.id
                                         showDeleteConfirm = true
+                                    } onTap: {
+                                        selectedTimelineRecord = rec
+                                        showTimelineDetail = true
                                     } content: {
-                                        NavigationLink {
-                                            RecordDetailView(record: rec)
-                                        } label: {
-                                            HStack(alignment: .top, spacing: 12) {
-                                                VStack(spacing: 4) {
-                                                    Circle()
-                                                        .fill(settings.visualTheme.accentColor)
-                                                        .frame(width: 8, height: 8)
-                                                        .padding(.top, 5)
-                                                    if idx < min(db.records.count, 4) - 1 {
-                                                        Rectangle()
-                                                            .fill(settings.visualTheme.accentColor.opacity(0.22))
-                                                            .frame(width: 1.5, height: 30)
-                                                    }
+                                        HStack(alignment: .top, spacing: 12) {
+                                            VStack(spacing: 4) {
+                                                Circle()
+                                                    .fill(settings.visualTheme.accentColor)
+                                                    .frame(width: 8, height: 8)
+                                                    .padding(.top, 5)
+                                                if idx < min(db.records.count, 4) - 1 {
+                                                    Rectangle()
+                                                        .fill(settings.visualTheme.accentColor.opacity(0.22))
+                                                        .frame(width: 1.5, height: 30)
                                                 }
-                                                Text(String(rec.occurredAt.dropFirst(11).prefix(5)))
-                                                    .font(.caption.monospacedDigit().weight(.medium))
-                                                    .foregroundStyle(.secondary)
-                                                    .frame(width: 42, alignment: .leading)
-                                                VStack(alignment: .leading, spacing: 4) {
-                                                    Text(rec.title.isEmpty ? rec.content : rec.title)
-                                                        .font(.subheadline.weight(.medium))
-                                                        .foregroundStyle(.primary)
-                                                        .lineLimit(1)
-                                                    if idx == min(db.records.count, 4) - 1 && !db.mediaAssets.isEmpty {
-                                                        HStack(spacing: 8) {
-                                                            ForEach(db.mediaAssets.prefix(3)) { asset in
-                                                                MediaThumbView(asset: asset, width: 52, height: 52)
-                                                            }
-                                                        }
-                                                        .padding(.top, 4)
-                                                    }
-                                                }
-                                                Spacer()
                                             }
-                                            .padding(.vertical, 6)
-                                            .padding(.horizontal, 4)
-                                            .background(settings.visualTheme.pageBackground)
+                                            Text(String(rec.occurredAt.dropFirst(11).prefix(5)))
+                                                .font(.caption.monospacedDigit().weight(.medium))
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 42, alignment: .leading)
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(rec.title.isEmpty ? rec.content : rec.title)
+                                                    .font(.subheadline.weight(.medium))
+                                                    .foregroundStyle(.primary)
+                                                    .lineLimit(1)
+                                                if idx == min(db.records.count, 4) - 1 && !db.mediaAssets.isEmpty {
+                                                    HStack(spacing: 8) {
+                                                        ForEach(db.mediaAssets.prefix(3)) { asset in
+                                                            MediaThumbView(asset: asset, width: 52, height: 52)
+                                                        }
+                                                    }
+                                                    .padding(.top, 4)
+                                                }
+                                            }
+                                            Spacer()
                                         }
+                                        .padding(.vertical, 6)
+                                        .padding(.horizontal, 4)
+                                        .background(settings.visualTheme.pageBackground)
+                                        .contentShape(Rectangle())
                                     }
                                 }
                             }
@@ -266,6 +270,11 @@ struct HomeView: View {
             .background(settings.visualTheme.pageBackground)
             .refreshable { db.reloadAll() }
             .navigationBarHidden(true)
+            .navigationDestination(isPresented: $showTimelineDetail) {
+                if let rec = selectedTimelineRecord {
+                    RecordDetailView(record: rec)
+                }
+            }
             .sheet(isPresented: $showCoverPicker) { DailyCoverPickerSheet() }
             .sheet(isPresented: $showQuickRecord) { quickRecordSheet }
             .mimiDeleteConfirmation(isPresented: $showDeleteConfirm, isPermanent: false) {
@@ -283,59 +292,59 @@ struct HomeView: View {
         let customImg = (!customPath.isEmpty && !isHidden) ? UIImage(contentsOfFile: customPath) : nil
         let featuredPhoto = isHidden ? nil : db.mediaAssets.first { $0.mediaType == "photo" && UIImage(contentsOfFile: $0.localPath) != nil }
         let displayImg = customImg ?? (featuredPhoto != nil ? UIImage(contentsOfFile: featuredPhoto!.localPath) : nil)
+        let coverAsset: MediaAsset? = {
+            if !customPath.isEmpty && !isHidden {
+                if let existing = db.mediaAssets.first(where: { $0.localPath == customPath }) {
+                    return existing
+                }
+                if customImg != nil {
+                    return MediaAsset(id: "today-cover", recordId: nil, mediaType: "photo", fileName: URL(fileURLWithPath: customPath).lastPathComponent, fileSize: 0, sha256: "", localPath: customPath, createdAt: DatabaseManager.nowISO())
+                }
+            }
+            return featuredPhoto
+        }()
         let latestRecord = db.records.first { !$0.isPrivate }
         let caption = (db.todayCover?.customTitle.isEmpty == false ? db.todayCover!.customTitle : nil)
-            ?? (isHidden ? "已移除今日置顶封面 · 点击右上角可重新选择" : nil)
+            ?? (isHidden ? "已移除今日置顶封面 · 点击卡片可重新选择" : nil)
             ?? (latestRecord.map { "\(String($0.occurredAt.prefix(10))) · \($0.locationName.isEmpty ? $0.category : $0.locationName) · \($0.title.isEmpty ? "日常片段" : $0.title)" })
-            ?? "点击「置顶生活封面」挑选你的今日照片记忆"
+            ?? "点击卡片挑选你的今日照片记忆"
 
-        return MimiCard(padding: 10) {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack(alignment: .topTrailing) {
-                    if let uiImg = displayImg {
-                        Image(uiImage: uiImg)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(height: 170)
-                            .frame(maxWidth: .infinity)
+        return Button {
+            showCoverActionMenu = true
+        } label: {
+            MimiCard(padding: 10) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ZStack(alignment: .topTrailing) {
+                        if let uiImg = displayImg {
+                            Image(uiImage: uiImg)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(height: 170)
+                                .frame(maxWidth: .infinity)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        } else {
+                            LinearGradient(
+                                colors: [Color(red: 22/255, green: 59/255, blue: 45/255), Color(red: 44/255, green: 94/255, blue: 74/255)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            .frame(height: 155)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    } else {
-                        LinearGradient(
-                            colors: [Color(red: 22/255, green: 59/255, blue: 45/255), Color(red: 44/255, green: 94/255, blue: 74/255)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        .frame(height: 155)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay {
-                            VStack(spacing: 6) {
-                                Image(systemName: "photo.on.rectangle.angled")
-                                    .font(.title2)
-                                    .foregroundStyle(.white.opacity(0.85))
-                                Text("暂无本地封面照片")
-                                    .font(.caption)
-                                    .foregroundStyle(.white.opacity(0.8))
+                            .overlay {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "photo.on.rectangle.angled")
+                                        .font(.title2)
+                                        .foregroundStyle(.white.opacity(0.85))
+                                    Text("暂无本地封面照片")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.8))
+                                }
                             }
                         }
-                    }
 
-                    Menu {
-                        Button {
-                            showCoverPicker = true
-                        } label: {
-                            Label(displayImg == nil ? "选择置顶封面" : "更换置顶封面", systemImage: "photo.on.rectangle")
-                        }
-                        if displayImg != nil || db.todayCover != nil {
-                            Button(role: .destructive) {
-                                showRemoveCoverConfirm = true
-                            } label: {
-                                Label("移除置顶封面", systemImage: "pin.slash")
-                            }
-                        }
-                    } label: {
                         HStack(spacing: 4) {
                             Text("置顶生活封面")
-                            Image(systemName: "chevron.down")
+                            Image(systemName: "ellipsis")
                         }
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(MimiTheme.titleInk)
@@ -343,28 +352,49 @@ struct HomeView: View {
                         .padding(.vertical, 6)
                         .background(MimiTheme.warmAmberSoft.opacity(0.95))
                         .clipShape(Capsule())
+                        .padding(10)
                     }
-                    .padding(10)
-                }
 
-                Text(caption)
-                    .font(.subheadline.italic())
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 4)
-                    .lineLimit(1)
+                    Text(caption)
+                        .font(.subheadline.italic())
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 4)
+                        .lineLimit(1)
+                }
             }
         }
-        .onTapGesture { selectedTab = 1 }
+        .buttonStyle(.plain)
+        .confirmationDialog("置顶生活封面", isPresented: $showCoverActionMenu, titleVisibility: .visible) {
+            Button("更换封面") {
+                showCoverPicker = true
+            }
+            if coverAsset != nil || displayImg != nil {
+                Button("查看大图") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                        showCoverFullscreen = true
+                    }
+                }
+            }
+            if displayImg != nil || db.todayCover != nil {
+                Button("移除置顶封面", role: .destructive) {
+                    showRemoveCoverConfirm = true
+                }
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .fullScreenCover(isPresented: $showCoverFullscreen) {
+            if let asset = coverAsset {
+                FullscreenMediaGalleryViewer(assets: [asset], currentIndex: 0)
+            }
+        }
         .confirmationDialog("确定移除今日置顶封面吗？", isPresented: $showRemoveCoverConfirm, titleVisibility: .visible) {
             Button("仅移除置顶封面", role: .destructive) {
                 if featuredPhoto != nil && db.todayCover == nil {
-                    // Hide auto-selected cover for today without deleting any photo or record
                     db.saveTodayCover(mediaPath: "__none__", customTitle: "", hidePrivate: true)
                 } else if let err = db.clearTodayCover() {
                     coverError = err
                 } else if db.mediaAssets.contains(where: { $0.mediaType == "photo" && UIImage(contentsOfFile: $0.localPath) != nil }) {
-                    // Keep today's cover cleared visually instead of immediately falling back to another photo
                     db.saveTodayCover(mediaPath: "__none__", customTitle: "", hidePrivate: true)
                 }
             }
