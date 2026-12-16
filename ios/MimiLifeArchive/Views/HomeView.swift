@@ -6,6 +6,8 @@ struct HomeView: View {
     @Binding var selectedTab: Int
 
     @State private var showCoverPicker = false
+    @State private var showRemoveCoverConfirm = false
+    @State private var coverError: String? = nil
     @State private var showQuickRecord = false
     @State private var quickTitle = ""
     @State private var quickContent = ""
@@ -277,17 +279,20 @@ struct HomeView: View {
 
     private var todayCoverCard: some View {
         let customPath = db.todayCover?.mediaPath ?? ""
-        let customImg = !customPath.isEmpty ? UIImage(contentsOfFile: customPath) : nil
-        let featuredPhoto = db.mediaAssets.first { $0.mediaType == "photo" && UIImage(contentsOfFile: $0.localPath) != nil }
+        let isHidden = (customPath == "__none__")
+        let customImg = (!customPath.isEmpty && !isHidden) ? UIImage(contentsOfFile: customPath) : nil
+        let featuredPhoto = isHidden ? nil : db.mediaAssets.first { $0.mediaType == "photo" && UIImage(contentsOfFile: $0.localPath) != nil }
+        let displayImg = customImg ?? (featuredPhoto != nil ? UIImage(contentsOfFile: featuredPhoto!.localPath) : nil)
         let latestRecord = db.records.first { !$0.isPrivate }
         let caption = (db.todayCover?.customTitle.isEmpty == false ? db.todayCover!.customTitle : nil)
+            ?? (isHidden ? "已移除今日置顶封面 · 点击右上角可重新选择" : nil)
             ?? (latestRecord.map { "\(String($0.occurredAt.prefix(10))) · \($0.locationName.isEmpty ? $0.category : $0.locationName) · \($0.title.isEmpty ? "日常片段" : $0.title)" })
             ?? "点击「置顶生活封面」挑选你的今日照片记忆"
 
         return MimiCard(padding: 10) {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack(alignment: .topTrailing) {
-                    if let uiImg = customImg ?? (featuredPhoto != nil ? UIImage(contentsOfFile: featuredPhoto!.localPath) : nil) {
+                    if let uiImg = displayImg {
                         Image(uiImage: uiImg)
                             .resizable()
                             .scaledToFill()
@@ -314,14 +319,30 @@ struct HomeView: View {
                         }
                     }
 
-                    Button { showCoverPicker = true } label: {
-                        Text("置顶生活封面")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(MimiTheme.titleInk)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(MimiTheme.warmAmberSoft.opacity(0.95))
-                            .clipShape(Capsule())
+                    Menu {
+                        Button {
+                            showCoverPicker = true
+                        } label: {
+                            Label(displayImg == nil ? "选择置顶封面" : "更换置顶封面", systemImage: "photo.on.rectangle")
+                        }
+                        if displayImg != nil || db.todayCover != nil {
+                            Button(role: .destructive) {
+                                showRemoveCoverConfirm = true
+                            } label: {
+                                Label("移除置顶封面", systemImage: "pin.slash")
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("置顶生活封面")
+                            Image(systemName: "chevron.down")
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(MimiTheme.titleInk)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(MimiTheme.warmAmberSoft.opacity(0.95))
+                        .clipShape(Capsule())
                     }
                     .padding(10)
                 }
@@ -335,6 +356,27 @@ struct HomeView: View {
             }
         }
         .onTapGesture { selectedTab = 1 }
+        .confirmationDialog("确定移除今日置顶封面吗？", isPresented: $showRemoveCoverConfirm, titleVisibility: .visible) {
+            Button("仅移除置顶封面", role: .destructive) {
+                if featuredPhoto != nil && db.todayCover == nil {
+                    // Hide auto-selected cover for today without deleting any photo or record
+                    db.saveTodayCover(mediaPath: "__none__", customTitle: "", hidePrivate: true)
+                } else if let err = db.clearTodayCover() {
+                    coverError = err
+                } else if db.mediaAssets.contains(where: { $0.mediaType == "photo" && UIImage(contentsOfFile: $0.localPath) != nil }) {
+                    // Keep today's cover cleared visually instead of immediately falling back to another photo
+                    db.saveTodayCover(mediaPath: "__none__", customTitle: "", hidePrivate: true)
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("只会取消今日首页的封面展示，不会删除原有生活记录或照片文件。")
+        }
+        .alert("操作失败", isPresented: Binding(get: { coverError != nil }, set: { if !$0 { coverError = nil } })) {
+            Button("确定", role: .cancel) { coverError = nil }
+        } message: {
+            Text(coverError ?? "未知错误")
+        }
     }
 
     private var quickRecordSheet: some View {
@@ -405,7 +447,9 @@ struct MediaThumbView: View {
                 }
             }
         }
-        .frame(width: width, height: height)
+        .frame(maxWidth: width == .infinity ? .infinity : width)
+        .frame(width: width == .infinity ? nil : width, height: height)
+        .clipped()
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

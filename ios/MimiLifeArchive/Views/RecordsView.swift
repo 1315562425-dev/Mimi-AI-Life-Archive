@@ -50,6 +50,8 @@ struct RecordsView: View {
     @State private var showMediaDeleteConfirm = false
     @State private var mediaDeleteError: String? = nil
     @State private var mediaToast: String? = nil
+    @State private var draftAttachmentIds: [String] = []
+    @State private var isProcessingMediaAction = false
     @State private var audioRecorder: AVAudioRecorder?
     @State private var isRecording = false
 
@@ -198,15 +200,42 @@ struct RecordsView: View {
                 isPresented: $showMediaDeleteConfirm,
                 titleVisibility: .visible
             ) {
-                Button("移入回收站", role: .destructive) {
-                    if let target = pendingMediaAsset {
+                if let target = pendingMediaAsset,
+                   let linkedRecord = target.recordId.flatMap({ rid in db.records.first(where: { $0.id == rid }) }) {
+                    Button("删除整条生活记录（含全部附件）", role: .destructive) {
+                        guard !isProcessingMediaAction else { return }
+                        isProcessingMediaAction = true
+                        defer { isProcessingMediaAction = false }
+                        if let err = db.softDeleteRecord(id: linkedRecord.id) {
+                            mediaDeleteError = err
+                        } else {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.spring()) { pendingMediaAsset = nil }
+                            showToast("整条记录及附件已移入回收站")
+                        }
+                    }
+                    Button("仅移除此附件（保留文字）", role: .destructive) {
+                        guard !isProcessingMediaAction else { return }
+                        isProcessingMediaAction = true
+                        defer { isProcessingMediaAction = false }
                         if let err = db.softDeleteMediaAsset(id: target.id) {
                             mediaDeleteError = err
                         } else {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            withAnimation(.spring()) {
-                                pendingMediaAsset = nil
-                            }
+                            withAnimation(.spring()) { pendingMediaAsset = nil }
+                            showToast("已仅移除该附件，可在回收站恢复")
+                        }
+                    }
+                } else {
+                    Button("移入回收站", role: .destructive) {
+                        guard !isProcessingMediaAction, let target = pendingMediaAsset else { return }
+                        isProcessingMediaAction = true
+                        defer { isProcessingMediaAction = false }
+                        if let err = db.softDeleteMediaAsset(id: target.id) {
+                            mediaDeleteError = err
+                        } else {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.spring()) { pendingMediaAsset = nil }
                             showToast("已移入回收站，可在设置中恢复")
                         }
                     }
@@ -215,7 +244,12 @@ struct RecordsView: View {
                     pendingMediaAsset = nil
                 }
             } message: {
-                Text("删除后将移入「设置 → 存储管理与回收站」，仅删除当前选中的媒体，不会影响所属文字记录或其他照片。")
+                if let target = pendingMediaAsset,
+                   let linkedRecord = target.recordId.flatMap({ rid in db.records.first(where: { $0.id == rid }) }) {
+                    Text("该媒体属于生活记录「\(linkedRecord.title.isEmpty ? "生活片段" : linkedRecord.title)」，建议删除整条记录以保持图文一致。")
+                } else {
+                    Text("删除后将移入「设置 → 存储管理与回收站」，可随时恢复。")
+                }
             }
             .alert("删除媒体失败", isPresented: Binding(get: { mediaDeleteError != nil }, set: { if !$0 { mediaDeleteError = nil } })) {
                 Button("确定", role: .cancel) { mediaDeleteError = nil }
@@ -437,11 +471,23 @@ struct RecordsView: View {
         }
     }
 
-    private func waterfallMediaCard(asset: MediaAsset, height: CGFloat) -> some View {
-        ZStack {
-            MediaThumbView(asset: asset, width: .infinity, height: height)
+    private func openFullscreenPreview(_ asset: MediaAsset, delayed: Bool = false) {
+        if delayed {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                fullscreenAsset = asset
+            }
+        } else {
+            fullscreenAsset = asset
+        }
+    }
 
-            VStack {
+    private func waterfallMediaCard(asset: MediaAsset, height: CGFloat) -> some View {
+        Button {
+            openFullscreenPreview(asset)
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                MediaThumbView(asset: asset, width: .infinity, height: height)
+
                 HStack {
                     if asset.mediaType == "video" {
                         Label("视频", systemImage: "play.fill")
@@ -452,32 +498,6 @@ struct RecordsView: View {
                             .background(Color.black.opacity(0.55))
                             .clipShape(Capsule())
                     }
-                    Spacer()
-                    Menu {
-                        Button {
-                            fullscreenAsset = asset
-                        } label: {
-                            Label("查看大图", systemImage: "eye")
-                        }
-                        Button(role: .destructive) {
-                            pendingMediaAsset = asset
-                            showMediaDeleteConfirm = true
-                        } label: {
-                            Label("删除媒体", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.caption.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(Color.black.opacity(0.45))
-                            .clipShape(Circle())
-                            .frame(width: 44, height: 44, alignment: .topTrailing)
-                            .contentShape(Rectangle())
-                    }
-                }
-                Spacer()
-                HStack {
                     Text(String(asset.createdAt.prefix(10)))
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white)
@@ -485,19 +505,41 @@ struct RecordsView: View {
                         .padding(.vertical, 4)
                         .background(Color.black.opacity(0.55))
                         .clipShape(Capsule())
-                    Spacer()
                 }
+                .padding(8)
             }
-            .padding(8)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            Menu {
+                Button {
+                    openFullscreenPreview(asset, delayed: true)
+                } label: {
+                    Label("查看大图", systemImage: "eye")
+                }
+                Button(role: .destructive) {
+                    pendingMediaAsset = asset
+                    showMediaDeleteConfirm = true
+                } label: {
+                    Label("删除媒体", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.caption.bold())
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Color.black.opacity(0.48))
+                    .clipShape(Circle())
+                    .frame(width: 44, height: 44, alignment: .topTrailing)
+                    .padding(6)
+                    .contentShape(Rectangle())
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: MimiTheme.cardShadow, radius: 10, x: 0, y: 4)
-        .onTapGesture {
-            fullscreenAsset = asset
-        }
         .contextMenu {
             Button {
-                fullscreenAsset = asset
+                openFullscreenPreview(asset, delayed: true)
             } label: {
                 Label("查看大图", systemImage: "eye")
             }
@@ -636,14 +678,27 @@ struct RecordsView: View {
                         Task {
                             guard let item = item else { return }
                             let isVideo = item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) })
-                            if let data = try? await item.loadTransferable(type: Data.self) {
-                                let ext = isVideo ? "mp4" : "jpg"
+                            let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? (isVideo ? "mov" : "jpg")
+                            do {
+                                guard let data = try await item.loadTransferable(type: Data.self) else {
+                                    mediaNotice = "无法读取所选媒体数据"
+                                    return
+                                }
                                 let mediaType = isVideo ? "video" : "photo"
                                 let name = "\(UUID().uuidString).\(ext)"
                                 let dest = db.mediaDir.appendingPathComponent(name)
-                                try? data.write(to: dest)
-                                db.saveMediaAsset(mediaType: mediaType, fileName: name, data: data, localPath: dest.path)
-                                mediaNotice = "已保存相册\(isVideo ? "视频" : "照片") (\(data.count / 1024) KB)"
+                                try data.write(to: dest, options: .atomic)
+                                if let saved = db.saveMediaAsset(mediaType: mediaType, fileName: name, data: data, localPath: dest.path) {
+                                    if !draftAttachmentIds.contains(saved.id) {
+                                        draftAttachmentIds.append(saved.id)
+                                    }
+                                    mediaNotice = "已保存相册\(isVideo ? "视频" : "照片") (\(data.count / 1024) KB)"
+                                } else {
+                                    try? FileManager.default.removeItem(at: dest)
+                                    mediaNotice = "数据库保存失败，未写入记录"
+                                }
+                            } catch {
+                                mediaNotice = "保存失败：\(error.localizedDescription)"
                             }
                         }
                     }
@@ -668,16 +723,27 @@ struct RecordsView: View {
             }
             .navigationTitle("新增生活记录")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { showComposer = false } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") {
+                        for aid in draftAttachmentIds {
+                            _ = db.permanentDeleteMediaAsset(id: aid)
+                        }
+                        draftAttachmentIds.removeAll()
+                        mediaNotice = ""
+                        showComposer = false
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
                         let finalLoc = location.isEmpty ? locMgr.currentLocationName : location
                         db.addRecord(
                             type: selectedType, title: title, content: content, location: finalLoc,
                             latitude: locMgr.latitude, longitude: locMgr.longitude,
-                            category: category, mood: mood, isPrivate: isPrivate, passphrase: passphrase
+                            category: category, mood: mood, isPrivate: isPrivate, passphrase: passphrase,
+                            attachmentIds: draftAttachmentIds
                         )
                         title = ""; content = ""; location = ""; mood = ""; passphrase = ""; mediaNotice = ""
+                        draftAttachmentIds.removeAll()
                         showComposer = false
                     }
                     .disabled(content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -688,9 +754,20 @@ struct RecordsView: View {
                     if let data = image.jpegData(compressionQuality: 0.85) {
                         let name = "\(UUID().uuidString).jpg"
                         let dest = db.mediaDir.appendingPathComponent(name)
-                        try? data.write(to: dest)
-                        db.saveMediaAsset(mediaType: "photo", fileName: name, data: data, localPath: dest.path)
-                        mediaNotice = "已保存相机照片 (\(data.count / 1024) KB)"
+                        do {
+                            try data.write(to: dest, options: .atomic)
+                            if let saved = db.saveMediaAsset(mediaType: "photo", fileName: name, data: data, localPath: dest.path) {
+                                if !draftAttachmentIds.contains(saved.id) {
+                                    draftAttachmentIds.append(saved.id)
+                                }
+                                mediaNotice = "已保存相机照片 (\(data.count / 1024) KB)"
+                            } else {
+                                try? FileManager.default.removeItem(at: dest)
+                                mediaNotice = "数据库保存失败"
+                            }
+                        } catch {
+                            mediaNotice = "相机照片写入失败：\(error.localizedDescription)"
+                        }
                     }
                 }
             }
@@ -698,11 +775,21 @@ struct RecordsView: View {
                 DocumentFilePicker { url in
                     if url.startAccessingSecurityScopedResource() {
                         defer { url.stopAccessingSecurityScopedResource() }
-                        if let data = try? Data(contentsOf: url) {
+                        do {
+                            let data = try Data(contentsOf: url)
                             let dest = db.mediaDir.appendingPathComponent("\(UUID().uuidString)_\(url.lastPathComponent)")
-                            try? data.write(to: dest)
-                            db.saveMediaAsset(mediaType: "file", fileName: url.lastPathComponent, data: data, localPath: dest.path)
-                            mediaNotice = "已导入文件：\(url.lastPathComponent)"
+                            try data.write(to: dest, options: .atomic)
+                            if let saved = db.saveMediaAsset(mediaType: "file", fileName: url.lastPathComponent, data: data, localPath: dest.path) {
+                                if !draftAttachmentIds.contains(saved.id) {
+                                    draftAttachmentIds.append(saved.id)
+                                }
+                                mediaNotice = "已导入文件：\(url.lastPathComponent)"
+                            } else {
+                                try? FileManager.default.removeItem(at: dest)
+                                mediaNotice = "数据库保存失败"
+                            }
+                        } catch {
+                            mediaNotice = "文件导入失败：\(error.localizedDescription)"
                         }
                     }
                 }
@@ -814,6 +901,29 @@ struct RecordDetailView: View {
                             .font(.body)
                             .lineSpacing(6)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    let boundMedia = db.mediaForRecord(id: record.id)
+                    if !boundMedia.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("关联媒体附件 (\(boundMedia.count))")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(boundMedia) { asset in
+                                        NavigationLink {
+                                            FullscreenMediaGalleryViewer(
+                                                assets: boundMedia,
+                                                currentIndex: boundMedia.firstIndex(where: { $0.id == asset.id }) ?? 0
+                                            )
+                                        } label: {
+                                            MediaThumbView(asset: asset, width: 110, height: 110)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if record.isPrivate && unlockedContent == nil, let payload = record.encryptedPayload {

@@ -163,6 +163,46 @@ final class DatabaseManager: ObservableObject {
         );
         """)
         ensureColumn(table: "media_assets", column: "deleted_at", definition: "TEXT")
+        execSQL("CREATE INDEX IF NOT EXISTS idx_media_assets_record_id ON media_assets(record_id);")
+        backfillReliableMediaLinks()
+    }
+
+    /// 仅在时间窗口内存在唯一匹配记录时，才为历史孤立媒体补全 record_id；无法可靠匹配的保持 NULL。
+    private func backfillReliableMediaLinks() {
+        var orphans: [(id: String, createdAt: String)] = []
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT id, created_at FROM media_assets WHERE record_id IS NULL", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                orphans.append((colStr(stmt, 0), colStr(stmt, 1)))
+            }
+        }
+        sqlite3_finalize(stmt)
+        guard !orphans.isEmpty else { return }
+
+        let iso = ISO8601DateFormatter()
+        for orphan in orphans {
+            guard let mediaDate = iso.date(from: orphan.createdAt) else { continue }
+            var matchedRecordIds: [String] = []
+            var rStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, "SELECT id, created_at FROM records WHERE deleted_at IS NULL", -1, &rStmt, nil) == SQLITE_OK {
+                while sqlite3_step(rStmt) == SQLITE_ROW {
+                    let rid = colStr(rStmt, 0)
+                    if let rDate = iso.date(from: colStr(rStmt, 1)), abs(rDate.timeIntervalSince(mediaDate)) <= 120 {
+                        matchedRecordIds.append(rid)
+                    }
+                }
+            }
+            sqlite3_finalize(rStmt)
+            if matchedRecordIds.count == 1, let uniqueId = matchedRecordIds.first {
+                var uStmt: OpaquePointer?
+                if sqlite3_prepare_v2(db, "UPDATE media_assets SET record_id = ? WHERE id = ? AND record_id IS NULL", -1, &uStmt, nil) == SQLITE_OK {
+                    sqlite3_bind_text(uStmt, 1, uniqueId, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(uStmt, 2, orphan.id, -1, SQLITE_TRANSIENT)
+                    sqlite3_step(uStmt)
+                }
+                sqlite3_finalize(uStmt)
+            }
+        }
     }
 
     private func ensureColumn(table: String, column: String, definition: String) {
@@ -226,22 +266,26 @@ final class DatabaseManager: ObservableObject {
         loadTodayCover()
     }
 
-    func saveMediaAsset(mediaType: String, fileName: String, data: Data, localPath: String, recordId: String? = nil) {
+    @discardableResult
+    func saveMediaAsset(mediaType: String, fileName: String, data: Data, localPath: String, recordId: String? = nil) -> MediaAsset? {
         let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        // Deduplicate by SHA-256
+        // Deduplicate active (non-deleted) assets by SHA-256
         var checkStmt: OpaquePointer?
-        var exists = false
+        var existingId: String?
         if sqlite3_prepare_v2(db, "SELECT id FROM media_assets WHERE sha256 = ? AND deleted_at IS NULL LIMIT 1", -1, &checkStmt, nil) == SQLITE_OK {
             sqlite3_bind_text(checkStmt, 1, sha, -1, SQLITE_TRANSIENT)
-            if sqlite3_step(checkStmt) == SQLITE_ROW { exists = true }
+            if sqlite3_step(checkStmt) == SQLITE_ROW { existingId = colStr(checkStmt, 0) }
         }
         sqlite3_finalize(checkStmt)
-        if exists { return }
+        if let eid = existingId {
+            return mediaAssets.first { $0.id == eid }
+        }
 
         let id = UUID().uuidString
         let now = Self.nowISO()
         let sql = "INSERT INTO media_assets (id, record_id, media_type, file_name, file_size, sha256, local_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
         var stmt: OpaquePointer?
+        var inserted = false
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
             if let rid = recordId { sqlite3_bind_text(stmt, 2, rid, -1, SQLITE_TRANSIENT) } else { sqlite3_bind_null(stmt, 2) }
@@ -251,10 +295,20 @@ final class DatabaseManager: ObservableObject {
             sqlite3_bind_text(stmt, 6, sha, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 7, localPath, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
+            inserted = (sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0)
         }
         sqlite3_finalize(stmt)
+        guard inserted else { return nil }
         loadMediaAssets()
+        return MediaAsset(id: id, recordId: recordId, mediaType: mediaType, fileName: fileName, fileSize: Int64(data.count), sha256: sha, localPath: localPath, createdAt: now, deletedAt: nil)
+    }
+
+    func mediaForRecord(id: String) -> [MediaAsset] {
+        mediaAssets.filter { $0.recordId == id }
+    }
+
+    func deletedMediaForRecord(id: String) -> [MediaAsset] {
+        deletedMediaAssets.filter { $0.recordId == id }
     }
 
     func loadMediaAssets() {
@@ -358,29 +412,83 @@ final class DatabaseManager: ObservableObject {
         aiMemories = list
     }
 
-    func permanentDeleteRecord(id: String) {
-        // 1. Delete associated local media files from sandbox
+    @discardableResult
+    func permanentDeleteRecord(id: String) -> String? {
+        // 1. Collect associated media paths & ids before transaction
+        var mediaRows: [(id: String, path: String, sha: String)] = []
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT local_path FROM media_assets WHERE record_id = ?", -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id, local_path, sha256 FROM media_assets WHERE record_id = ?", -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
             while sqlite3_step(stmt) == SQLITE_ROW {
-                let path = colStr(stmt, 0)
-                if !path.isEmpty {
-                    try? FileManager.default.removeItem(atPath: path)
-                }
+                mediaRows.append((colStr(stmt, 0), colStr(stmt, 1), colStr(stmt, 2)))
             }
         }
         sqlite3_finalize(stmt)
 
-        // 2. Clean up SQLite rows
+        // 2. Transactional DB cleanup with row-count verification
+        execSQL("BEGIN IMMEDIATE TRANSACTION;")
+        var delMediaStmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "DELETE FROM media_assets WHERE record_id = ?", -1, &delMediaStmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(delMediaStmt, 1, id, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(delMediaStmt) != SQLITE_DONE {
+                let err = String(cString: sqlite3_errmsg(db))
+                sqlite3_finalize(delMediaStmt)
+                execSQL("ROLLBACK;")
+                return err
+            }
+        }
+        sqlite3_finalize(delMediaStmt)
+
         let safeId = esc(id)
-        execSQL("DELETE FROM media_assets WHERE record_id = '\(safeId)'")
         execSQL("DELETE FROM ai_annotations WHERE target_id = '\(safeId)'")
         execSQL("DELETE FROM record_versions WHERE record_id = '\(safeId)'")
-        execSQL("DELETE FROM records WHERE id = '\(safeId)'")
 
-        // 3. Immediately refresh all counts & lists
+        var delRecStmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "DELETE FROM records WHERE id = ?", -1, &delRecStmt, nil) == SQLITE_OK else {
+            let err = String(cString: sqlite3_errmsg(db))
+            execSQL("ROLLBACK;")
+            return err
+        }
+        sqlite3_bind_text(delRecStmt, 1, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(delRecStmt)
+        let affected = sqlite3_changes(db)
+        sqlite3_finalize(delRecStmt)
+        guard rc == SQLITE_DONE, affected > 0 else {
+            let err = rc != SQLITE_DONE ? String(cString: sqlite3_errmsg(db)) : "未找到需要永久删除的记录"
+            execSQL("ROLLBACK;")
+            return err
+        }
+        execSQL("COMMIT;")
+
+        // 3. Remove unreferenced sandbox files & caches, tracking any cleanup errors
+        var fileErrors: [String] = []
+        for row in mediaRows where !row.path.isEmpty {
+            var refCount = 0
+            var refStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM media_assets WHERE local_path = ?", -1, &refStmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(refStmt, 1, row.path, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(refStmt) == SQLITE_ROW {
+                    refCount = Int(sqlite3_column_int(refStmt, 0))
+                }
+            }
+            sqlite3_finalize(refStmt)
+            if refCount == 0 {
+                if FileManager.default.fileExists(atPath: row.path) {
+                    do {
+                        try FileManager.default.removeItem(atPath: row.path)
+                    } catch {
+                        fileErrors.append(error.localizedDescription)
+                    }
+                }
+                cleanupMediaCaches(assetId: row.id, sha256: row.sha, localPath: row.path)
+                if todayCover?.mediaPath == row.path {
+                    _ = clearTodayCover()
+                }
+            }
+        }
+
         reloadAll()
+        return fileErrors.isEmpty ? nil : "数据库记录已删除，但部分本地文件清理失败：\(fileErrors.joined(separator: "; "))"
     }
 
     @discardableResult
@@ -636,8 +744,27 @@ final class DatabaseManager: ObservableObject {
         todayCover = cover
     }
 
+    @discardableResult
+    func clearTodayCover() -> String? {
+        let today = String(Self.nowISO().prefix(10))
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "DELETE FROM daily_covers WHERE date_ymd = ?", -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        sqlite3_bind_text(stmt, 1, today, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        todayCover = nil
+        loadTodayCover()
+        return nil
+    }
+
     // MARK: - Records CRUD
-    func addRecord(type: RecordType, title: String, content: String, location: String, latitude: Double? = nil, longitude: Double? = nil, category: String, mood: String, isPrivate: Bool = false, passphrase: String = "") {
+    @discardableResult
+    func addRecord(type: RecordType, title: String, content: String, location: String, latitude: Double? = nil, longitude: Double? = nil, category: String, mood: String, isPrivate: Bool = false, passphrase: String = "", attachmentIds: [String] = []) -> String? {
         let id = UUID().uuidString
         let now = Self.nowISO()
         let syncVer = nextSyncVersion()
@@ -656,7 +783,9 @@ final class DatabaseManager: ObservableObject {
         INSERT INTO records (id, record_type, title, content, occurred_at, location_name, latitude, longitude, tags_json, category, mood, is_favorite, is_private, encrypted_payload, version, sync_version, device_id, checksum, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 0, ?, ?, 1, ?, ?, ?, ?, ?)
         """
+        execSQL("BEGIN IMMEDIATE TRANSACTION;")
         var stmt: OpaquePointer?
+        var inserted = false
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 2, type.rawValue, -1, SQLITE_TRANSIENT)
@@ -675,10 +804,26 @@ final class DatabaseManager: ObservableObject {
             sqlite3_bind_text(stmt, 15, checksum, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 16, now, -1, SQLITE_TRANSIENT)
             sqlite3_bind_text(stmt, 17, now, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
+            inserted = (sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) > 0)
         }
         sqlite3_finalize(stmt)
-        loadRecords()
+        guard inserted else {
+            execSQL("ROLLBACK;")
+            return nil
+        }
+
+        for aid in attachmentIds {
+            var bindStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, "UPDATE media_assets SET record_id = ? WHERE id = ?", -1, &bindStmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(bindStmt, 1, id, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(bindStmt, 2, aid, -1, SQLITE_TRANSIENT)
+                sqlite3_step(bindStmt)
+            }
+            sqlite3_finalize(bindStmt)
+        }
+        execSQL("COMMIT;")
+        reloadAll()
+        return id
     }
 
     func toggleFavorite(id: String, current: Bool) {
@@ -696,33 +841,90 @@ final class DatabaseManager: ObservableObject {
         loadRecords()
     }
 
-    func softDeleteRecord(id: String) {
+    @discardableResult
+    func softDeleteRecord(id: String) -> String? {
         let now = Self.nowISO()
-        let sql = "UPDATE records SET deleted_at = ?, updated_at = ?, sync_version = ? WHERE id = ?"
+        let syncVer = Int32(nextSyncVersion())
+        execSQL("BEGIN IMMEDIATE TRANSACTION;")
+
+        let sql = "UPDATE records SET deleted_at = ?, updated_at = ?, sync_version = ? WHERE id = ? AND deleted_at IS NULL"
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(stmt, 3, Int32(nextSyncVersion()))
-            sqlite3_bind_text(stmt, 4, id, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            let err = String(cString: sqlite3_errmsg(db))
+            execSQL("ROLLBACK;")
+            return err
         }
+        sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int(stmt, 3, syncVer)
+        sqlite3_bind_text(stmt, 4, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        let affected = sqlite3_changes(db)
         sqlite3_finalize(stmt)
-        loadRecords()
+        guard rc == SQLITE_DONE, affected > 0 else {
+            let err = rc != SQLITE_DONE ? String(cString: sqlite3_errmsg(db)) : "记录不存在或已在回收站中"
+            execSQL("ROLLBACK;")
+            return err
+        }
+
+        // Cascade soft-delete to all bound media attachments
+        var mStmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "UPDATE media_assets SET deleted_at = ? WHERE record_id = ? AND deleted_at IS NULL", -1, &mStmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(mStmt, 1, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(mStmt, 2, id, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(mStmt) != SQLITE_DONE {
+                let err = String(cString: sqlite3_errmsg(db))
+                sqlite3_finalize(mStmt)
+                execSQL("ROLLBACK;")
+                return err
+            }
+        }
+        sqlite3_finalize(mStmt)
+        execSQL("COMMIT;")
+        reloadAll()
+        return nil
     }
 
-    func restoreRecord(id: String) {
+    @discardableResult
+    func restoreRecord(id: String) -> String? {
         let now = Self.nowISO()
+        let syncVer = Int32(nextSyncVersion())
+        execSQL("BEGIN IMMEDIATE TRANSACTION;")
+
         let sql = "UPDATE records SET deleted_at = NULL, updated_at = ?, sync_version = ? WHERE id = ?"
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
-            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
-            sqlite3_bind_int(stmt, 2, Int32(nextSyncVersion()))
-            sqlite3_bind_text(stmt, 3, id, -1, SQLITE_TRANSIENT)
-            sqlite3_step(stmt)
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            let err = String(cString: sqlite3_errmsg(db))
+            execSQL("ROLLBACK;")
+            return err
         }
+        sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_int(stmt, 2, syncVer)
+        sqlite3_bind_text(stmt, 3, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        let affected = sqlite3_changes(db)
         sqlite3_finalize(stmt)
-        loadRecords()
+        guard rc == SQLITE_DONE, affected > 0 else {
+            let err = rc != SQLITE_DONE ? String(cString: sqlite3_errmsg(db)) : "记录不存在"
+            execSQL("ROLLBACK;")
+            return err
+        }
+
+        // Restore all bound media attachments with the record
+        var mStmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "UPDATE media_assets SET deleted_at = NULL WHERE record_id = ?", -1, &mStmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(mStmt, 1, id, -1, SQLITE_TRANSIENT)
+            if sqlite3_step(mStmt) != SQLITE_DONE {
+                let err = String(cString: sqlite3_errmsg(db))
+                sqlite3_finalize(mStmt)
+                execSQL("ROLLBACK;")
+                return err
+            }
+        }
+        sqlite3_finalize(mStmt)
+        execSQL("COMMIT;")
+        reloadAll()
+        return nil
     }
 
     func updateRecord(id: String, title: String, content: String, location: String, category: String, mood: String) {

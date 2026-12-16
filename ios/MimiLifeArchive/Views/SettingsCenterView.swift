@@ -441,6 +441,10 @@ struct SettingsStorageRecycleView: View {
         db.mediaAssets.reduce(0) { $0 + $1.fileSize } / 1024
     }
 
+    private var orphanDeletedMedia: [MediaAsset] {
+        db.deletedMediaAssets.filter { $0.recordId == nil }
+    }
+
     var body: some View {
         Form {
             Section("本地空间占用") {
@@ -448,27 +452,49 @@ struct SettingsStorageRecycleView: View {
                 HStack { Text("媒体文件总计"); Spacer(); Text("\(mediaSizeKB) KB").foregroundStyle(.secondary) }
             }
 
-            Section("回收站 (\(db.deletedRecords.count))") {
+            Section("生活记录回收站 (\(db.deletedRecords.count))") {
                 if db.deletedRecords.isEmpty {
                     Text("回收站为空").foregroundStyle(.secondary)
                 } else {
                     ForEach(db.deletedRecords) { rec in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(rec.title.isEmpty ? "无标题记录" : rec.title)
-                                Text(String(rec.occurredAt.prefix(10))).font(.caption2).foregroundStyle(.secondary)
+                        let attached = db.deletedMediaForRecord(id: rec.id)
+                        HStack(spacing: 12) {
+                            if let thumb = attached.first {
+                                MediaThumbView(asset: thumb, width: 48, height: 48)
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(rec.title.isEmpty ? (rec.content.isEmpty ? "无标题记录" : String(rec.content.prefix(24))) : rec.title)
+                                    .font(.subheadline)
+                                    .lineLimit(1)
+                                HStack(spacing: 6) {
+                                    Text(String(rec.occurredAt.prefix(10)))
+                                    if !attached.isEmpty {
+                                        Text("· 含 \(attached.count) 个附件")
+                                    }
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                             }
                             Spacer()
+                            Button("恢复") {
+                                if let err = db.restoreRecord(id: rec.id) {
+                                    actionError = err
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(MimiTheme.forestGreen)
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
                                 pendingPermDeleteId = rec.id
                                 showPermDeleteConfirm = true
                             } label: {
-                                Label("删除", systemImage: "trash.fill")
+                                Label("永久删除", systemImage: "trash.fill")
                             }
                             Button {
-                                db.restoreRecord(id: rec.id)
+                                if let err = db.restoreRecord(id: rec.id) {
+                                    actionError = err
+                                }
                             } label: {
                                 Label("恢复", systemImage: "arrow.uturn.backward")
                             }
@@ -479,11 +505,9 @@ struct SettingsStorageRecycleView: View {
                 }
             }
 
-            Section("媒体回收站 (\(db.deletedMediaAssets.count))") {
-                if db.deletedMediaAssets.isEmpty {
-                    Text("媒体回收站为空").foregroundStyle(.secondary)
-                } else {
-                    ForEach(db.deletedMediaAssets) { asset in
+            if !orphanDeletedMedia.isEmpty {
+                Section("历史独立媒体回收站 (\(orphanDeletedMedia.count))") {
+                    ForEach(orphanDeletedMedia) { asset in
                         HStack(spacing: 12) {
                             MediaThumbView(asset: asset, width: 48, height: 48)
                             VStack(alignment: .leading, spacing: 3) {
@@ -519,23 +543,8 @@ struct SettingsStorageRecycleView: View {
                             }
                             .tint(MimiTheme.forestGreen)
                         }
-                        .contextMenu {
-                            Button {
-                                if let err = db.restoreMediaAsset(id: asset.id) {
-                                    actionError = err
-                                }
-                            } label: {
-                                Label("恢复到瀑布流与原记录", systemImage: "arrow.uturn.backward")
-                            }
-                            Button(role: .destructive) {
-                                pendingPermDeleteMedia = asset
-                                showPermMediaDeleteConfirm = true
-                            } label: {
-                                Label("永久删除", systemImage: "trash")
-                            }
-                        }
                     }
-                    Button("清空媒体回收站", role: .destructive) { confirmEmptyMedia = true }
+                    Button("清空独立媒体回收站", role: .destructive) { confirmEmptyMedia = true }
                 }
             }
         }

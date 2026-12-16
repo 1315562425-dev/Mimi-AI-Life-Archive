@@ -40,6 +40,14 @@ struct DailyCoverPickerSheet: View {
                         .padding(.vertical, 4)
                     }
                 }
+                if db.todayCover != nil {
+                    Section {
+                        Button("移除当前置顶封面", role: .destructive) {
+                            db.saveTodayCover(mediaPath: "__none__", customTitle: "", hidePrivate: true)
+                            dismiss()
+                        }
+                    }
+                }
             }
             .navigationTitle("每日开屏封面")
             .toolbar {
@@ -53,7 +61,8 @@ struct DailyCoverPickerSheet: View {
             }
             .onAppear {
                 customTitle = db.todayCover?.customTitle ?? ""
-                selectedPath = db.todayCover?.mediaPath ?? ""
+                let existingPath = db.todayCover?.mediaPath ?? ""
+                selectedPath = existingPath == "__none__" ? "" : existingPath
                 hidePrivate = db.todayCover?.hidePrivate ?? true
             }
         }
@@ -416,6 +425,7 @@ struct FullscreenMediaGalleryViewer: View {
     @State private var showDeleteConfirm = false
     @State private var deleteError: String? = nil
     @State private var toastMessage: String? = nil
+    @State private var isDeleting = false
 
     init(assets: [MediaAsset], currentIndex: Int) {
         _viewerAssets = State(initialValue: assets)
@@ -425,6 +435,11 @@ struct FullscreenMediaGalleryViewer: View {
     private var currentAsset: MediaAsset? {
         guard !viewerAssets.isEmpty, currentIndex >= 0, currentIndex < viewerAssets.count else { return nil }
         return viewerAssets[currentIndex]
+    }
+
+    private var linkedRecord: LifeRecord? {
+        guard let rid = currentAsset?.recordId else { return nil }
+        return db.records.first { $0.id == rid }
     }
 
     var body: some View {
@@ -522,34 +537,69 @@ struct FullscreenMediaGalleryViewer: View {
             isPresented: $showDeleteConfirm,
             titleVisibility: .visible
         ) {
-            Button("移入回收站", role: .destructive) {
-                guard let target = currentAsset else { return }
-                if let err = db.softDeleteMediaAsset(id: target.id) {
-                    deleteError = err
-                } else {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    withAnimation(.spring()) {
-                        viewerAssets.removeAll { $0.id == target.id }
-                        if viewerAssets.isEmpty {
-                            dismiss()
-                        } else if currentIndex >= viewerAssets.count {
-                            currentIndex = viewerAssets.count - 1
+            if let rec = linkedRecord {
+                Button("删除整条生活记录（含全部附件）", role: .destructive) {
+                    guard !isDeleting else { return }
+                    isDeleting = true
+                    defer { isDeleting = false }
+                    if let err = db.softDeleteRecord(id: rec.id) {
+                        deleteError = err
+                    } else {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        withAnimation(.spring()) {
+                            viewerAssets.removeAll { $0.recordId == rec.id }
+                            if viewerAssets.isEmpty {
+                                dismiss()
+                            } else if currentIndex >= viewerAssets.count {
+                                currentIndex = viewerAssets.count - 1
+                            }
                         }
+                        showViewerToast("已将整条记录移入回收站")
                     }
-                    toastMessage = "已移入回收站"
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-                        withAnimation { toastMessage = nil }
-                    }
+                }
+                Button("仅移除此附件（保留文字）", role: .destructive) {
+                    deleteOnlyCurrentAsset()
+                }
+            } else {
+                Button("移入回收站", role: .destructive) {
+                    deleteOnlyCurrentAsset()
                 }
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("删除后将移入「设置 → 存储管理与回收站」，仅移除当前媒体，不会删除所属文字记录。")
+            Text(linkedRecord != nil ? "该媒体关联了生活记录「\(linkedRecord?.title.isEmpty == false ? linkedRecord!.title : "生活片段")」，建议整条移入回收站以保持图文完整。" : "删除后将移入「设置 → 存储管理与回收站」，可随时恢复。")
         }
         .alert("删除失败", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
             Button("确定", role: .cancel) { deleteError = nil }
         } message: {
             Text(deleteError ?? "未知错误")
+        }
+    }
+
+    private func deleteOnlyCurrentAsset() {
+        guard !isDeleting, let target = currentAsset else { return }
+        isDeleting = true
+        defer { isDeleting = false }
+        if let err = db.softDeleteMediaAsset(id: target.id) {
+            deleteError = err
+        } else {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            withAnimation(.spring()) {
+                viewerAssets.removeAll { $0.id == target.id }
+                if viewerAssets.isEmpty {
+                    dismiss()
+                } else if currentIndex >= viewerAssets.count {
+                    currentIndex = viewerAssets.count - 1
+                }
+            }
+            showViewerToast("已移入回收站")
+        }
+    }
+
+    private func showViewerToast(_ text: String) {
+        toastMessage = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            withAnimation { if toastMessage == text { toastMessage = nil } }
         }
     }
 }
