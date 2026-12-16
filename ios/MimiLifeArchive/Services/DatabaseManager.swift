@@ -27,6 +27,7 @@ final class DatabaseManager: ObservableObject {
     @Published var qaSessions: [QASession] = []
     @Published var insights: [ObserverInsight] = []
     @Published var mediaAssets: [MediaAsset] = []
+    @Published var deletedMediaAssets: [MediaAsset] = []
     @Published var aiMemories: [AIMemoryItem] = []
     @Published var timeCapsules: [TimeCapsuleItem] = []
     @Published var anniversaries: [AnniversaryItem] = []
@@ -161,6 +162,24 @@ final class DatabaseManager: ObservableObject {
             hide_private INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
         );
         """)
+        ensureColumn(table: "media_assets", column: "deleted_at", definition: "TEXT")
+    }
+
+    private func ensureColumn(table: String, column: String, definition: String) {
+        var stmt: OpaquePointer?
+        var exists = false
+        if sqlite3_prepare_v2(db, "PRAGMA table_info(\(table))", -1, &stmt, nil) == SQLITE_OK {
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                if colStr(stmt, 1) == column {
+                    exists = true
+                    break
+                }
+            }
+        }
+        sqlite3_finalize(stmt)
+        if !exists {
+            execSQL("ALTER TABLE \(table) ADD COLUMN \(column) \(definition)")
+        }
     }
 
     func execSQL(_ sql: String) {
@@ -212,7 +231,7 @@ final class DatabaseManager: ObservableObject {
         // Deduplicate by SHA-256
         var checkStmt: OpaquePointer?
         var exists = false
-        if sqlite3_prepare_v2(db, "SELECT id FROM media_assets WHERE sha256 = ? LIMIT 1", -1, &checkStmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id FROM media_assets WHERE sha256 = ? AND deleted_at IS NULL LIMIT 1", -1, &checkStmt, nil) == SQLITE_OK {
             sqlite3_bind_text(checkStmt, 1, sha, -1, SQLITE_TRANSIENT)
             if sqlite3_step(checkStmt) == SQLITE_ROW { exists = true }
         }
@@ -239,9 +258,17 @@ final class DatabaseManager: ObservableObject {
     }
 
     func loadMediaAssets() {
+        mediaAssets = queryMediaAssets(deleted: false)
+        deletedMediaAssets = queryMediaAssets(deleted: true)
+        mediaCount = mediaAssets.count
+    }
+
+    private func queryMediaAssets(deleted: Bool) -> [MediaAsset] {
         var list: [MediaAsset] = []
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT id, record_id, media_type, file_name, file_size, sha256, local_path, created_at FROM media_assets ORDER BY created_at DESC LIMIT 200", -1, &stmt, nil) == SQLITE_OK {
+        let orderCol = deleted ? "deleted_at" : "created_at"
+        let sql = "SELECT id, record_id, media_type, file_name, file_size, sha256, local_path, created_at, deleted_at FROM media_assets WHERE \(deleted ? "deleted_at IS NOT NULL" : "deleted_at IS NULL") ORDER BY \(orderCol) DESC LIMIT 200"
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 list.append(MediaAsset(
                     id: colStr(stmt, 0),
@@ -251,13 +278,13 @@ final class DatabaseManager: ObservableObject {
                     fileSize: sqlite3_column_int64(stmt, 4),
                     sha256: colStr(stmt, 5),
                     localPath: colStr(stmt, 6),
-                    createdAt: colStr(stmt, 7)
+                    createdAt: colStr(stmt, 7),
+                    deletedAt: sqlite3_column_type(stmt, 8) == SQLITE_NULL ? nil : colStr(stmt, 8)
                 ))
             }
         }
         sqlite3_finalize(stmt)
-        mediaAssets = list
-        mediaCount = list.count
+        return list
     }
 
     func saveAIAnnotation(targetId: String, summary: String, generatedTitle: String, suggestedCategory: String, tagsJson: String, modelName: String) {
@@ -356,20 +383,109 @@ final class DatabaseManager: ObservableObject {
         reloadAll()
     }
 
-    func deleteMediaAsset(id: String) {
+    @discardableResult
+    func softDeleteMediaAsset(id: String) -> String? {
+        let now = Self.nowISO()
+        let sql = "UPDATE media_assets SET deleted_at = ? WHERE id = ?"
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT local_path FROM media_assets WHERE id = ? LIMIT 1", -1, &stmt, nil) == SQLITE_OK {
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 2, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        loadMediaAssets()
+        return nil
+    }
+
+    @discardableResult
+    func restoreMediaAsset(id: String) -> String? {
+        let sql = "UPDATE media_assets SET deleted_at = NULL WHERE id = ?"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        loadMediaAssets()
+        return nil
+    }
+
+    @discardableResult
+    func permanentDeleteMediaAsset(id: String) -> String? {
+        var path = ""
+        var sha = ""
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT local_path, sha256 FROM media_assets WHERE id = ? LIMIT 1", -1, &stmt, nil) == SQLITE_OK {
             sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
             if sqlite3_step(stmt) == SQLITE_ROW {
-                let path = colStr(stmt, 0)
-                if !path.isEmpty {
-                    try? FileManager.default.removeItem(atPath: path)
-                }
+                path = colStr(stmt, 0)
+                sha = colStr(stmt, 1)
             }
         }
         sqlite3_finalize(stmt)
-        execSQL("DELETE FROM media_assets WHERE id = '\(esc(id))'")
+
+        var delStmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "DELETE FROM media_assets WHERE id = ?", -1, &delStmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        sqlite3_bind_text(delStmt, 1, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(delStmt)
+        sqlite3_finalize(delStmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+
+        // Only remove sandbox file & cached thumbnails if no other media_assets row references this path
+        if !path.isEmpty {
+            var refCount = 0
+            var refStmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM media_assets WHERE local_path = ?", -1, &refStmt, nil) == SQLITE_OK {
+                sqlite3_bind_text(refStmt, 1, path, -1, SQLITE_TRANSIENT)
+                if sqlite3_step(refStmt) == SQLITE_ROW {
+                    refCount = Int(sqlite3_column_int(refStmt, 0))
+                }
+            }
+            sqlite3_finalize(refStmt)
+            if refCount == 0 {
+                if FileManager.default.fileExists(atPath: path) {
+                    try? FileManager.default.removeItem(atPath: path)
+                }
+                cleanupMediaCaches(assetId: id, sha256: sha, localPath: path)
+            }
+        }
         loadMediaAssets()
+        return nil
+    }
+
+    private func cleanupMediaCaches(assetId: String, sha256: String, localPath: String) {
+        let fm = FileManager.default
+        let fileStem = URL(fileURLWithPath: localPath).deletingPathExtension().lastPathComponent
+        let thumbSidecar = mediaDir.appendingPathComponent("\(fileStem)_thumb.jpg")
+        if fm.fileExists(atPath: thumbSidecar.path) {
+            try? fm.removeItem(at: thumbSidecar)
+        }
+        if let cachesDir = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            let thumbDir = cachesDir.appendingPathComponent("MimiThumbnails", isDirectory: true)
+            for key in [assetId, sha256, fileStem] where !key.isEmpty {
+                let candidate = thumbDir.appendingPathComponent("\(key).jpg")
+                if fm.fileExists(atPath: candidate.path) {
+                    try? fm.removeItem(at: candidate)
+                }
+            }
+        }
+    }
+
+    func deleteMediaAsset(id: String) {
+        softDeleteMediaAsset(id: id)
     }
 
     // MARK: - 3.0 Time Capsules, Anniversaries, Exhibitions & Daily Cover

@@ -425,8 +425,12 @@ struct SettingsGeneralView: View {
 struct SettingsStorageRecycleView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var confirmEmpty = false
+    @State private var confirmEmptyMedia = false
     @State private var pendingPermDeleteId: String? = nil
     @State private var showPermDeleteConfirm = false
+    @State private var pendingPermDeleteMedia: MediaAsset? = nil
+    @State private var showPermMediaDeleteConfirm = false
+    @State private var actionError: String? = nil
 
     private var dbSizeKB: Int64 {
         let size = (try? FileManager.default.attributesOfItem(atPath: db.dbURL.path)[.size] as? Int64) ?? 0
@@ -474,6 +478,66 @@ struct SettingsStorageRecycleView: View {
                     Button("清空回收站", role: .destructive) { confirmEmpty = true }
                 }
             }
+
+            Section("媒体回收站 (\(db.deletedMediaAssets.count))") {
+                if db.deletedMediaAssets.isEmpty {
+                    Text("媒体回收站为空").foregroundStyle(.secondary)
+                } else {
+                    ForEach(db.deletedMediaAssets) { asset in
+                        HStack(spacing: 12) {
+                            MediaThumbView(asset: asset, width: 48, height: 48)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(asset.fileName)
+                                    .font(.subheadline)
+                                    .lineLimit(1)
+                                Text("\(asset.mediaType == "video" ? "视频" : (asset.mediaType == "photo" ? "照片" : "文件")) · \(asset.fileSize / 1024) KB")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("恢复") {
+                                if let err = db.restoreMediaAsset(id: asset.id) {
+                                    actionError = err
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(MimiTheme.forestGreen)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                pendingPermDeleteMedia = asset
+                                showPermMediaDeleteConfirm = true
+                            } label: {
+                                Label("永久删除", systemImage: "trash.fill")
+                            }
+                            Button {
+                                if let err = db.restoreMediaAsset(id: asset.id) {
+                                    actionError = err
+                                }
+                            } label: {
+                                Label("恢复", systemImage: "arrow.uturn.backward")
+                            }
+                            .tint(MimiTheme.forestGreen)
+                        }
+                        .contextMenu {
+                            Button {
+                                if let err = db.restoreMediaAsset(id: asset.id) {
+                                    actionError = err
+                                }
+                            } label: {
+                                Label("恢复到瀑布流与原记录", systemImage: "arrow.uturn.backward")
+                            }
+                            Button(role: .destructive) {
+                                pendingPermDeleteMedia = asset
+                                showPermMediaDeleteConfirm = true
+                            } label: {
+                                Label("永久删除", systemImage: "trash")
+                            }
+                        }
+                    }
+                    Button("清空媒体回收站", role: .destructive) { confirmEmptyMedia = true }
+                }
+            }
         }
         .navigationTitle("存储管理与回收站")
         .alert("确认永久清空回收站？", isPresented: $confirmEmpty) {
@@ -489,6 +553,42 @@ struct SettingsStorageRecycleView: View {
                 db.permanentDeleteRecord(id: pid)
                 pendingPermDeleteId = nil
             }
+        }
+        .alert("确认永久清空媒体回收站？", isPresented: $confirmEmptyMedia) {
+            Button("取消", role: .cancel) {}
+            Button("永久删除全部", role: .destructive) {
+                for m in db.deletedMediaAssets {
+                    if let err = db.permanentDeleteMediaAsset(id: m.id) {
+                        actionError = err
+                    }
+                }
+            }
+        } message: {
+            Text("将彻底删除所有已移入回收站的照片与视频本地文件，不可恢复。")
+        }
+        .confirmationDialog(
+            pendingPermDeleteMedia.map { "确定永久删除\($0.mediaType == "video" ? "视频" : "照片")「\($0.fileName)」吗？" } ?? "确定永久删除吗？",
+            isPresented: $showPermMediaDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("永久删除", role: .destructive) {
+                if let asset = pendingPermDeleteMedia {
+                    if let err = db.permanentDeleteMediaAsset(id: asset.id) {
+                        actionError = err
+                    }
+                    pendingPermDeleteMedia = nil
+                }
+            }
+            Button("取消", role: .cancel) {
+                pendingPermDeleteMedia = nil
+            }
+        } message: {
+            Text("永久删除后将从数据库移除并清理本地原始文件与缩略图缓存，无法恢复。")
+        }
+        .alert("操作失败", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+            Button("确定", role: .cancel) { actionError = nil }
+        } message: {
+            Text(actionError ?? "未知错误")
         }
     }
 }

@@ -46,8 +46,10 @@ struct RecordsView: View {
     @State private var activeSwipeId: String? = nil
     @State private var pendingDeleteId: String? = nil
     @State private var showDeleteConfirm = false
-    @State private var pendingMediaDeleteId: String? = nil
+    @State private var pendingMediaAsset: MediaAsset? = nil
     @State private var showMediaDeleteConfirm = false
+    @State private var mediaDeleteError: String? = nil
+    @State private var mediaToast: String? = nil
     @State private var audioRecorder: AVAudioRecorder?
     @State private var isRecording = false
 
@@ -191,10 +193,46 @@ struct RecordsView: View {
                     pendingDeleteId = nil
                 }
             }
-            .mimiDeleteConfirmation(isPresented: $showMediaDeleteConfirm, isPermanent: true) {
-                if let mid = pendingMediaDeleteId {
-                    db.deleteMediaAsset(id: mid)
-                    pendingMediaDeleteId = nil
+            .confirmationDialog(
+                pendingMediaAsset.map { "确定删除\($0.mediaType == "video" ? "视频" : "照片")「\($0.fileName)」吗？" } ?? "确定删除该媒体吗？",
+                isPresented: $showMediaDeleteConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("移入回收站", role: .destructive) {
+                    if let target = pendingMediaAsset {
+                        if let err = db.softDeleteMediaAsset(id: target.id) {
+                            mediaDeleteError = err
+                        } else {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.spring()) {
+                                pendingMediaAsset = nil
+                            }
+                            showToast("已移入回收站，可在设置中恢复")
+                        }
+                    }
+                }
+                Button("取消", role: .cancel) {
+                    pendingMediaAsset = nil
+                }
+            } message: {
+                Text("删除后将移入「设置 → 存储管理与回收站」，仅删除当前选中的媒体，不会影响所属文字记录或其他照片。")
+            }
+            .alert("删除媒体失败", isPresented: Binding(get: { mediaDeleteError != nil }, set: { if !$0 { mediaDeleteError = nil } })) {
+                Button("确定", role: .cancel) { mediaDeleteError = nil }
+            } message: {
+                Text(mediaDeleteError ?? "未知错误")
+            }
+            .overlay(alignment: .bottom) {
+                if let toast = mediaToast {
+                    Text(toast)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(Color.black.opacity(0.78))
+                        .clipShape(Capsule())
+                        .padding(.bottom, 84)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .onAppear {
@@ -388,17 +426,69 @@ struct RecordsView: View {
         }
     }
 
+    private func showToast(_ text: String) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            mediaToast = text
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                if mediaToast == text { mediaToast = nil }
+            }
+        }
+    }
+
     private func waterfallMediaCard(asset: MediaAsset, height: CGFloat) -> some View {
-        ZStack(alignment: .bottomLeading) {
+        ZStack {
             MediaThumbView(asset: asset, width: .infinity, height: height)
-            Text(String(asset.createdAt.prefix(10)))
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.black.opacity(0.55))
-                .clipShape(Capsule())
-                .padding(8)
+
+            VStack {
+                HStack {
+                    if asset.mediaType == "video" {
+                        Label("视频", systemImage: "play.fill")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(Capsule())
+                    }
+                    Spacer()
+                    Menu {
+                        Button {
+                            fullscreenAsset = asset
+                        } label: {
+                            Label("查看大图", systemImage: "eye")
+                        }
+                        Button(role: .destructive) {
+                            pendingMediaAsset = asset
+                            showMediaDeleteConfirm = true
+                        } label: {
+                            Label("删除媒体", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 26, height: 26)
+                            .background(Color.black.opacity(0.45))
+                            .clipShape(Circle())
+                            .frame(width: 44, height: 44, alignment: .topTrailing)
+                            .contentShape(Rectangle())
+                    }
+                }
+                Spacer()
+                HStack {
+                    Text(String(asset.createdAt.prefix(10)))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.55))
+                        .clipShape(Capsule())
+                    Spacer()
+                }
+            }
+            .padding(8)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: MimiTheme.cardShadow, radius: 10, x: 0, y: 4)
@@ -406,8 +496,13 @@ struct RecordsView: View {
             fullscreenAsset = asset
         }
         .contextMenu {
+            Button {
+                fullscreenAsset = asset
+            } label: {
+                Label("查看大图", systemImage: "eye")
+            }
             Button(role: .destructive) {
-                pendingMediaDeleteId = asset.id
+                pendingMediaAsset = asset
                 showMediaDeleteConfirm = true
             } label: {
                 Label("删除媒体", systemImage: "trash")
@@ -539,12 +634,16 @@ struct RecordsView: View {
                     }
                     .onChange(of: selectedPhoto) { item in
                         Task {
-                            if let data = try? await item?.loadTransferable(type: Data.self) {
-                                let name = "\(UUID().uuidString).dat"
+                            guard let item = item else { return }
+                            let isVideo = item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) })
+                            if let data = try? await item.loadTransferable(type: Data.self) {
+                                let ext = isVideo ? "mp4" : "jpg"
+                                let mediaType = isVideo ? "video" : "photo"
+                                let name = "\(UUID().uuidString).\(ext)"
                                 let dest = db.mediaDir.appendingPathComponent(name)
                                 try? data.write(to: dest)
-                                db.saveMediaAsset(mediaType: "photo", fileName: name, data: data, localPath: dest.path)
-                                mediaNotice = "已保存相册媒体 (\(data.count / 1024) KB)"
+                                db.saveMediaAsset(mediaType: mediaType, fileName: name, data: data, localPath: dest.path)
+                                mediaNotice = "已保存相册\(isVideo ? "视频" : "照片") (\(data.count / 1024) KB)"
                             }
                         }
                     }

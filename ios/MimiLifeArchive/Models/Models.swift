@@ -100,6 +100,7 @@ struct MediaAsset: Identifiable, Codable {
     var sha256: String
     var localPath: String
     var createdAt: String
+    var deletedAt: String? = nil
 }
 
 struct AIAnnotation: Identifiable, Codable {

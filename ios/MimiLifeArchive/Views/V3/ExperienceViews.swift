@@ -405,55 +405,151 @@ struct DigitalExhibitionView: View {
     }
 }
 
-// MARK: - 沉浸式照片/视频全屏连续浏览器 (支持左右滑动与缩放)
+// MARK: - 沉浸式照片/视频全屏连续浏览器 (支持左右滑动、缩放与删除)
 struct FullscreenMediaGalleryViewer: View {
-    let assets: [MediaAsset]
-    @State var currentIndex: Int
+    @EnvironmentObject private var db: DatabaseManager
     @Environment(\.dismiss) private var dismiss
+
+    @State private var viewerAssets: [MediaAsset]
+    @State var currentIndex: Int
     @State private var scale: CGFloat = 1.0
+    @State private var showDeleteConfirm = false
+    @State private var deleteError: String? = nil
+    @State private var toastMessage: String? = nil
+
+    init(assets: [MediaAsset], currentIndex: Int) {
+        _viewerAssets = State(initialValue: assets)
+        _currentIndex = State(initialValue: min(max(0, currentIndex), max(0, assets.count - 1)))
+    }
+
+    private var currentAsset: MediaAsset? {
+        guard !viewerAssets.isEmpty, currentIndex >= 0, currentIndex < viewerAssets.count else { return nil }
+        return viewerAssets[currentIndex]
+    }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            TabView(selection: $currentIndex) {
-                ForEach(Array(assets.enumerated()), id: \.element.id) { idx, asset in
-                    ZStack(alignment: .bottomLeading) {
-                        if asset.mediaType == "video" {
-                            VideoPlayer(player: AVPlayer(url: URL(fileURLWithPath: asset.localPath)))
-                        } else if let img = UIImage(contentsOfFile: asset.localPath) {
-                            Image(uiImage: img)
-                                .resizable()
-                                .scaledToFit()
-                                .scaleEffect(scale)
-                                .gesture(
-                                    MagnificationGesture()
-                                        .onChanged { v in scale = max(1.0, min(v, 4.0)) }
-                                        .onEnded { _ in withAnimation(.spring()) { scale = 1.0 } }
-                                )
+            if viewerAssets.isEmpty {
+                ProgressView().tint(.white)
+            } else {
+                TabView(selection: $currentIndex) {
+                    ForEach(Array(viewerAssets.enumerated()), id: \.element.id) { idx, asset in
+                        ZStack(alignment: .bottomLeading) {
+                            if asset.mediaType == "video" {
+                                VideoPlayer(player: AVPlayer(url: URL(fileURLWithPath: asset.localPath)))
+                            } else if let img = UIImage(contentsOfFile: asset.localPath) {
+                                Image(uiImage: img)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .scaleEffect(scale)
+                                    .gesture(
+                                        MagnificationGesture()
+                                            .onChanged { v in scale = max(1.0, min(v, 4.0)) }
+                                            .onEnded { _ in withAnimation(.spring()) { scale = 1.0 } }
+                                    )
+                            } else {
+                                VStack(spacing: 10) {
+                                    Image(systemName: "photo.badge.exclamationmark")
+                                        .font(.largeTitle)
+                                        .foregroundStyle(.white.opacity(0.6))
+                                    Text("本地媒体文件不存在")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.6))
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(asset.fileName).font(.subheadline.bold()).foregroundStyle(.white)
+                                Text("\(String(asset.createdAt.prefix(16)).replacingOccurrences(of: "T", with: " ")) · \(asset.fileSize / 1024) KB")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.75))
+                            }
+                            .padding(20)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(LinearGradient(colors: [.clear, Color.black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(asset.fileName).font(.subheadline.bold()).foregroundStyle(.white)
-                            Text("\(String(asset.createdAt.prefix(16)).replacingOccurrences(of: "T", with: " ")) · \(asset.fileSize / 1024) KB")
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.75))
-                        }
-                        .padding(20)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(LinearGradient(colors: [.clear, Color.black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                        .tag(idx)
                     }
-                    .tag(idx)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .automatic))
+            }
+
+            HStack(spacing: 12) {
+                if currentAsset != nil {
+                    Button {
+                        showDeleteConfirm = true
+                    } label: {
+                        Image(systemName: "trash.circle.fill")
+                            .font(.title)
+                            .foregroundStyle(.white.opacity(0.9), Color.red.opacity(0.85))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                }
+
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            .padding(.top, 16)
+            .padding(.trailing, 16)
 
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(20)
+            if let toast = toastMessage {
+                VStack {
+                    Spacer()
+                    Text(toast)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(Color.black.opacity(0.78))
+                        .clipShape(Capsule())
+                        .padding(.bottom, 70)
+                }
+                .frame(maxWidth: .infinity)
+                .transition(.opacity)
             }
+        }
+        .confirmationDialog(
+            currentAsset.map { "确定删除\($0.mediaType == "video" ? "视频" : "照片")「\($0.fileName)」吗？" } ?? "确定删除该媒体吗？",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                guard let target = currentAsset else { return }
+                if let err = db.softDeleteMediaAsset(id: target.id) {
+                    deleteError = err
+                } else {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    withAnimation(.spring()) {
+                        viewerAssets.removeAll { $0.id == target.id }
+                        if viewerAssets.isEmpty {
+                            dismiss()
+                        } else if currentIndex >= viewerAssets.count {
+                            currentIndex = viewerAssets.count - 1
+                        }
+                    }
+                    toastMessage = "已移入回收站"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                        withAnimation { toastMessage = nil }
+                    }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除后将移入「设置 → 存储管理与回收站」，仅移除当前媒体，不会删除所属文字记录。")
+        }
+        .alert("删除失败", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("确定", role: .cancel) { deleteError = nil }
+        } message: {
+            Text(deleteError ?? "未知错误")
         }
     }
 }
