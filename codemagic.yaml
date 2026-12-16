@@ -17,11 +17,6 @@ workflows:
       branch_patterns:
         - pattern: main
           include: true
-          source: true
-      changeset:
-        includes:
-          - "ios/**"
-          - "codemagic.yaml"
       cancel_previous_builds: true
     scripts:
       - name: Show macOS, Xcode, and iOS SDK versions
