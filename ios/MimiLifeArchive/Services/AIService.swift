@@ -83,6 +83,16 @@ final class AIService: ObservableObject {
         db.saveQASession(question: question, answer: answer, modelName: "local_offline")
     }
 
+    func suggestDraftTitle(content: String) async -> String? {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let res = await callChat(
+            system: "你是私人生活档案助手。请为用户的记录生成一句简短的中文标题（不超过14个字，只输出标题本身）。",
+            user: trimmed
+        )
+        return res?.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\"", with: "")
+    }
+
     func organizeRecord(_ record: LifeRecord, db: DatabaseManager) async {
         if let res = await callChat(
             system: "你是私人档案整理助手，请为记录生成标题(15字内)、摘要(50字内)、分类，用 JSON 返回 {\"title\":\"...\",\"summary\":\"...\",\"category\":\"...\"}。",

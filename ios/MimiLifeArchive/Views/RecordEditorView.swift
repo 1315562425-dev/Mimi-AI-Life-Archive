@@ -421,7 +421,7 @@ struct RecordEditorView: View {
                             location = locMgr.currentLocationName
                         }
                     } else {
-                        Button("获取当前位置") { locMgr.requestLocation() }
+                        Button("获取当前位置") { locMgr.requestCurrentLocation() }
                     }
                     if !location.isEmpty {
                         Button("清除地点", role: .destructive) { location = "" }
@@ -659,20 +659,18 @@ struct RecordEditorView: View {
         guard !trimmed.isEmpty else { return }
         aiWorking = true
         Task {
-            let prompt = "请为以下生活记录生成一句简短的中文标题（不超过14个字，只输出标题本身）：\n\(trimmed)"
-            let resp = await AIService.shared.ask(prompt: prompt)
+            let suggestion = await AIService.shared.suggestDraftTitle(content: trimmed)
             await MainActor.run {
                 aiWorking = false
-                if let err = resp.error {
-                    statusBanner = "AI 未就绪：\(err)"
-                } else if !resp.text.isEmpty {
-                    let cleanTitle = resp.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\"", with: "")
+                if let cleanTitle = suggestion, !cleanTitle.isEmpty {
                     if title.isEmpty {
                         title = cleanTitle
                         statusBanner = "已填入 AI 建议标题"
                     } else {
                         statusBanner = "AI 建议：\(cleanTitle)"
                     }
+                } else {
+                    statusBanner = AIService.shared.lastError.isEmpty ? "AI 未配置或暂不可用" : "AI 未就绪：\(AIService.shared.lastError)"
                 }
             }
         }
