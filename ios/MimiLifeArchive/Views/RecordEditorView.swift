@@ -246,10 +246,11 @@ struct RecordEditorView: View {
         .onChange(of: selectedPhoto) { item in
             Task { await handleSelectedPhoto(item) }
         }
-        .sheet(isPresented: $showCamera) {
+        .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { image in
                 saveCameraImage(image)
             }
+            .ignoresSafeArea()
         }
         .sheet(isPresented: $showDocPicker) {
             DocumentFilePicker { url in
@@ -336,7 +337,7 @@ struct RecordEditorView: View {
                 accessoryIcon("photo.on.rectangle")
             }
 
-            Button { showCamera = true } label: {
+            Button { openCameraWithPermission() } label: {
                 accessoryIcon("camera")
             }
 
@@ -623,22 +624,78 @@ struct RecordEditorView: View {
         }
     }
 
+    private func openCameraWithPermission() {
+        focusedField = nil
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            // 模拟器或无相机设备时安全回退到相册或提示
+            showCamera = true
+            return
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            showCamera = true
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                Task { @MainActor in
+                    if granted {
+                        showCamera = true
+                    } else {
+                        statusBanner = "未获得相机权限，请在系统设置中开启"
+                    }
+                }
+            }
+        case .denied, .restricted:
+            statusBanner = "相机权限已关闭，请在「设置 → 隐私与安全性 → 相机」中开启"
+        @unknown default:
+            statusBanner = "当前设备无法访问相机"
+        }
+    }
+
     private func toggleVoiceRecording() {
+        focusedField = nil
         if isRecording {
             audioRecorder?.stop()
             isRecording = false
-            if let url = activeRecordingURL, let data = try? Data(contentsOf: url) {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if let url = activeRecordingURL, let data = try? Data(contentsOf: url), !data.isEmpty {
                 if let saved = db.saveMediaAsset(mediaType: "audio", fileName: url.lastPathComponent, data: data, localPath: url.path) {
                     attachedAssets.append(saved)
                     newlyCreatedAssetIds.append(saved.id)
-                    statusBanner = "语音录音已添加 (\(data.count / 1024) KB)"
+                    statusBanner = "语音录音已添加 (\(max(1, data.count / 1024)) KB)"
                 }
+            } else {
+                statusBanner = "未录到有效语音数据"
             }
             activeRecordingURL = nil
-        } else {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playAndRecord, mode: .default)
-            try? session.setActive(true)
+            return
+        }
+
+        let session = AVAudioSession.sharedInstance()
+        switch session.recordPermission {
+        case .granted:
+            startAudioRecording(session: session)
+        case .undetermined:
+            session.requestRecordPermission { granted in
+                Task { @MainActor in
+                    if granted {
+                        startAudioRecording(session: session)
+                    } else {
+                        statusBanner = "未获得麦克风权限，请在系统设置中开启"
+                    }
+                }
+            }
+        case .denied:
+            statusBanner = "麦克风权限已关闭，请在「设置 → 隐私与安全性 → 麦克风」中开启"
+        @unknown default:
+            statusBanner = "当前设备无法访问麦克风"
+        }
+    }
+
+    private func startAudioRecording(session: AVAudioSession) {
+        do {
+            try FileManager.default.createDirectory(at: db.mediaDir, withIntermediateDirectories: true)
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            try session.setActive(true)
             let url = db.mediaDir.appendingPathComponent("\(UUID().uuidString).m4a")
             let settings: [String: Any] = [
                 AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
@@ -646,11 +703,18 @@ struct RecordEditorView: View {
                 AVNumberOfChannelsKey: 1,
                 AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue
             ]
-            audioRecorder = try? AVAudioRecorder(url: url, settings: settings)
-            audioRecorder?.record()
+            let recorder = try AVAudioRecorder(url: url, settings: settings)
+            guard recorder.prepareToRecord(), recorder.record() else {
+                statusBanner = "启动录音器失败，请重试"
+                return
+            }
+            audioRecorder = recorder
             activeRecordingURL = url
             isRecording = true
             statusBanner = "正在录制语音..."
+        } catch {
+            isRecording = false
+            statusBanner = "录音初始化失败：\(error.localizedDescription)"
         }
     }
 

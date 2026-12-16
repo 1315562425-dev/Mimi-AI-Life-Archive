@@ -17,10 +17,24 @@ targets:
     info:
       path: MimiLifeArchive/Resources/Info.plist
       properties:
+        CFBundleDisplayName: "咪咪人生档案"
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: "用于拍摄生活照片和视频并存入个人记忆库"
+        NSPhotoLibraryUsageDescription: "用于导入相册照片和视频到人生档案"
+        NSPhotoLibraryAddUsageDescription: "用于将生成的回忆照片电影保存到相册"
+        NSMicrophoneUsageDescription: "用于录制个人语音记忆"
+        NSFaceIDUsageDescription: "用于保护您的个人隐私与人生档案安全"
+        NSHealthShareUsageDescription: "用于可选读取您的体重、步数与睡眠数据至健康中心"
+        NSLocationWhenInUseUsageDescription: "用于在记录生活时自动标记地点并在人生地图中展示"
+        NSLocalNetworkUsageDescription: "用于在局域网内与您的 Windows 桌面端进行增量数据同步"
+        NSSupportsLiveActivities: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     entitlements:
       path: MimiLifeArchive/Resources/MimiLifeArchive.entitlements
     settings:

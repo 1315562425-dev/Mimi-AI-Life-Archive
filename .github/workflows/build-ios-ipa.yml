@@ -74,6 +74,10 @@ jobs:
           unzip -l build/Mimi-AI-Life-Archive.ipa
           echo "=== Mach-O Binary Info ==="
           file build/ipa/Payload/MimiLifeArchive.app/MimiLifeArchive
+          echo "=== Info.plist Privacy Keys ==="
+          /usr/libexec/PlistBuddy -c "Print :NSCameraUsageDescription" build/ipa/Payload/MimiLifeArchive.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" build/ipa/Payload/MimiLifeArchive.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryUsageDescription" build/ipa/Payload/MimiLifeArchive.app/Info.plist
           echo "=== CodeSign Info ==="
           codesign -dvv build/ipa/Payload/MimiLifeArchive.app 2>&1 || true
 
