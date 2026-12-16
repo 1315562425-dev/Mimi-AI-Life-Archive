@@ -670,7 +670,7 @@ struct RecordEditorView: View {
                         statusBanner = "AI 建议：\(cleanTitle)"
                     }
                 } else {
-                    statusBanner = AIService.shared.lastError.isEmpty ? "AI 未配置或暂不可用" : "AI 未就绪：\(AIService.shared.lastError)"
+                    statusBanner = "AI 未配置或暂不可用"
                 }
             }
         }
