@@ -1,0 +1,110 @@
+workflows:
+  ios-trollstore-ipa:
+    name: Mimi AI Life Archive — iOS TrollStore IPA (Free Tier)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      vars:
+        PROJECT_DIR: "ios"
+        XCODE_PROJECT: "MimiLifeArchive.xcodeproj"
+        XCODE_SCHEME: "MimiLifeArchive"
+        BUNDLE_ID: "com.mimi.lifearchive"
+        IPA_NAME: "Mimi-AI-Life-Archive.ipa"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      changeset:
+        includes:
+          - "ios/**"
+          - "codemagic.yaml"
+      cancel_previous_builds: true
+    scripts:
+      - name: Show macOS, Xcode, and iOS SDK versions
+        script: |
+          set -euo pipefail
+          uname -m
+          xcodebuild -version
+          echo "iOS SDK version: $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Install XcodeGen
+        script: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project and verify Scheme
+        script: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          xcodegen generate
+          xcodebuild -list -project "$XCODE_PROJECT"
+
+      - name: Build unsigned Release archive (iphoneos / arm64)
+        script: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          mkdir -p build
+          if ! xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath build/MimiLifeArchive.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" 2>&1 | tee build/xcodebuild_archive.log; then
+            echo "=== Xcodebuild Archive Failed — Last 120 Error Lines ==="
+            tail -n 120 build/xcodebuild_archive.log
+            exit 1
+          fi
+
+      - name: Sign App with Ad-Hoc Entitlements and Package TrollStore IPA
+        script: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          APP_PATH="build/MimiLifeArchive.xcarchive/Products/Applications/MimiLifeArchive.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: compiled app not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf build/ipa "build/$IPA_NAME"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          APP_DIR="build/ipa/Payload/MimiLifeArchive.app"
+          tr -d '\r' < MimiLifeArchive/Resources/MimiLifeArchive.entitlements > build/clean.entitlements
+          plutil -lint build/clean.entitlements
+          codesign --force --sign - --entitlements "$PWD/build/clean.entitlements" --timestamp=none "$APP_DIR"
+          (cd build/ipa && zip -r "../$IPA_NAME" Payload)
+          ls -lh "build/$IPA_NAME"
+
+      - name: Verify IPA Structure, Info.plist, and Signature
+        script: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          rm -rf build/verify_ipa
+          mkdir -p build/verify_ipa
+          unzip -q "build/$IPA_NAME" -d build/verify_ipa
+          VERIFY_APP="build/verify_ipa/Payload/MimiLifeArchive.app"
+          ACTUAL_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$VERIFY_APP/Info.plist")
+          EXEC_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$VERIFY_APP/Info.plist")
+          echo "CFBundleIdentifier: $ACTUAL_BUNDLE_ID"
+          echo "CFBundleExecutable: $EXEC_NAME"
+          test "$ACTUAL_BUNDLE_ID" = "$BUNDLE_ID"
+          test "$EXEC_NAME" = "MimiLifeArchive"
+          unzip -l "build/$IPA_NAME" | head -n 30
+          file "$VERIFY_APP/$EXEC_NAME"
+          codesign -dvv "$VERIFY_APP" 2>&1 || true
+          codesign -d --entitlements :- "$VERIFY_APP" 2>&1 || true
+
+    artifacts:
+      - ios/build/Mimi-AI-Life-Archive.ipa
+      - ios/build/xcodebuild_archive.log
