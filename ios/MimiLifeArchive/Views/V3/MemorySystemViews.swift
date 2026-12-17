@@ -208,6 +208,7 @@ struct TimeCapsuleView: View {
     @State private var content = ""
     @State private var openDate = Calendar.current.date(byAdding: .month, value: 6, to: Date()) ?? Date()
     @State private var isPrivate = false
+    @State private var pendingDeleteCapsule: TimeCapsuleItem? = nil
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -222,11 +223,20 @@ struct TimeCapsuleView: View {
                     ForEach(db.timeCapsules) { cap in
                         MimiCard {
                             VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text(cap.title).font(.headline)
-                                    Spacer()
-                                    MimiStatusPill(text: cap.canOpenNow ? "已到开启日" : "封存中 · \(cap.openDate)", isPositive: cap.canOpenNow)
-                                }
+                                    HStack {
+                                        Text(cap.title).font(.headline)
+                                        Spacer()
+                                        MimiStatusPill(text: cap.canOpenNow ? "已到开启日" : "封存中 · \(cap.openDate)", isPositive: cap.canOpenNow)
+                                        Menu {
+                                            Button(role: .destructive) { pendingDeleteCapsule = cap } label: {
+                                                Label("移入回收站", systemImage: "trash")
+                                            }
+                                        } label: {
+                                            Image(systemName: "ellipsis.circle")
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 32, height: 32)
+                                        }
+                                    }
                                 if cap.isOpened || cap.canOpenNow {
                                     if cap.isOpened {
                                         Text(cap.content).font(.subheadline).lineSpacing(4)
@@ -254,6 +264,19 @@ struct TimeCapsuleView: View {
         .background(MimiTheme.pageBackground)
         .navigationTitle("未来时间胶囊")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            pendingDeleteCapsule.map { "确定删除时间胶囊「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDeleteCapsule != nil }, set: { if !$0 { pendingDeleteCapsule = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let cap = pendingDeleteCapsule {
+                    _ = db.softDeleteEntity(kind: .timeCapsule, id: cap.id)
+                    pendingDeleteCapsule = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingDeleteCapsule = nil }
+        }
         .sheet(isPresented: $showCreate) {
             NavigationStack {
                 Form {
@@ -288,6 +311,7 @@ struct AnniversariesView: View {
     @State private var category = "family"
     @State private var dateMmdd = "01-01"
     @State private var notes = ""
+    @State private var pendingDeleteAnn: AnniversaryItem? = nil
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -316,6 +340,15 @@ struct AnniversariesView: View {
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
+                                Menu {
+                                    Button(role: .destructive) { pendingDeleteAnn = ann } label: {
+                                        Label("删除纪念日", systemImage: "trash")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 32, height: 32)
+                                }
                             }
                         }
                     }
@@ -326,6 +359,19 @@ struct AnniversariesView: View {
         .background(MimiTheme.pageBackground)
         .navigationTitle("人生纪念日")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            pendingDeleteAnn.map { "确定删除纪念日「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDeleteAnn != nil }, set: { if !$0 { pendingDeleteAnn = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let ann = pendingDeleteAnn {
+                    _ = db.softDeleteEntity(kind: .anniversary, id: ann.id)
+                    pendingDeleteAnn = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingDeleteAnn = nil }
+        }
         .sheet(isPresented: $showAdd) {
             NavigationStack {
                 Form {

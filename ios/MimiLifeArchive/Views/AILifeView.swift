@@ -275,6 +275,7 @@ struct AIMemoriesSheet: View {
     @EnvironmentObject var db: DatabaseManager
     @EnvironmentObject var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
+    @State private var pendingDeleteMem: AIMemoryItem? = nil
 
     var body: some View {
         NavigationStack {
@@ -298,10 +299,13 @@ struct AIMemoriesSheet: View {
                                     Button("确认入档") { db.confirmAIMemory(id: mem.id) }
                                         .foregroundStyle(settings.visualTheme.accentColor)
                                     Spacer()
-                                    Button("忽略", role: .destructive) { db.deleteAIMemory(id: mem.id) }
+                                    Button("忽略", role: .destructive) { pendingDeleteMem = mem }
                                 }
                                 .font(.caption.bold())
                             }
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { pendingDeleteMem = mem } label: { Label("删除", systemImage: "trash") }
                         }
                     }
                 }
@@ -309,6 +313,21 @@ struct AIMemoriesSheet: View {
             .navigationTitle("长期记忆管理")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+            }
+            .confirmationDialog(
+                pendingDeleteMem.map { "确定移除 AI 记忆「\($0.title)」吗？" } ?? "确定移除吗？",
+                isPresented: Binding(get: { pendingDeleteMem != nil }, set: { if !$0 { pendingDeleteMem = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("移入回收站", role: .destructive) {
+                    if let mem = pendingDeleteMem {
+                        db.deleteAIMemory(id: mem.id)
+                        pendingDeleteMem = nil
+                    }
+                }
+                Button("取消", role: .cancel) { pendingDeleteMem = nil }
+            } message: {
+                Text("仅移除该 AI 记忆条目，不会删除原始生活记录。")
             }
         }
     }
@@ -320,6 +339,7 @@ struct AIChatFullScreenView: View {
     @EnvironmentObject var settings: SettingsStore
     @StateObject private var ai = AIService.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var pendingDeleteMem: AIMemoryItem? = nil
 
     let initialPrompt: String
     @State private var input = ""

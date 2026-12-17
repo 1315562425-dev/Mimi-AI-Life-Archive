@@ -279,3 +279,80 @@ struct DailyCoverConfig: Codable {
     var customTitle: String
     var hidePrivate: Bool
 }
+
+enum ArchiveEntityKind: String, CaseIterable, Identifiable, Codable {
+    case healthMetric
+    case person
+    case financeAccount
+    case financeTransaction
+    case asset
+    case trip
+    case document
+    case goal
+    case habit
+    case task
+    case anniversary
+    case timeCapsule
+    case exhibition
+    case aiMemory
+    case observerInsight
+
+    var id: String { rawValue }
+
+    var tableName: String {
+        switch self {
+        case .healthMetric: return "health_metrics"
+        case .person: return "people"
+        case .financeAccount: return "finance_accounts"
+        case .financeTransaction: return "finance_transactions"
+        case .asset: return "assets"
+        case .trip: return "trips"
+        case .document: return "documents"
+        case .goal: return "goals"
+        case .habit: return "habits"
+        case .task: return "tasks"
+        case .anniversary: return "anniversaries"
+        case .timeCapsule: return "time_capsules"
+        case .exhibition: return "digital_exhibitions"
+        case .aiMemory: return "ai_memories"
+        case .observerInsight: return "observer_insights"
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .healthMetric: return "健康指标"
+        case .person: return "人物档案"
+        case .financeAccount: return "财务账户"
+        case .financeTransaction: return "财务流水"
+        case .asset: return "物品资产"
+        case .trip: return "旅行足迹"
+        case .document: return "文件档案"
+        case .goal: return "人生目标"
+        case .habit: return "习惯打卡"
+        case .task: return "任务事项"
+        case .anniversary: return "纪念日"
+        case .timeCapsule: return "时间胶囊"
+        case .exhibition: return "数字展厅"
+        case .aiMemory: return "AI 记忆"
+        case .observerInsight: return "AI 观察"
+        }
+    }
+
+    var hasSyncVersion: Bool {
+        switch self {
+        case .healthMetric, .person, .financeAccount, .financeTransaction, .asset, .trip, .document, .goal, .habit, .task, .anniversary, .timeCapsule:
+            return true
+        case .exhibition, .aiMemory, .observerInsight:
+            return false
+        }
+    }
+}
+
+struct DeletedArchiveItem: Identifiable {
+    var id: String
+    var kind: ArchiveEntityKind
+    var title: String
+    var subtitle: String
+    var deletedAt: String
+}

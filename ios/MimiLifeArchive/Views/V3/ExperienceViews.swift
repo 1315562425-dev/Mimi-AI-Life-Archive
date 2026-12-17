@@ -354,6 +354,7 @@ struct DigitalExhibitionView: View {
     @State private var title = ""
     @State private var subtitle = ""
     @State private var theme = "我的成长"
+    @State private var pendingDeleteEx: DigitalExhibition? = nil
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -367,11 +368,23 @@ struct DigitalExhibitionView: View {
                 } else {
                     ForEach(db.exhibitions) { ex in
                         MimiCard {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(ex.theme).font(.caption.bold()).foregroundStyle(MimiTheme.accent)
-                                Text(ex.title).font(.title3.bold())
-                                if !ex.subtitle.isEmpty {
-                                    Text(ex.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(ex.theme).font(.caption.bold()).foregroundStyle(MimiTheme.accent)
+                                    Text(ex.title).font(.title3.bold())
+                                    if !ex.subtitle.isEmpty {
+                                        Text(ex.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Menu {
+                                    Button(role: .destructive) { pendingDeleteEx = ex } label: {
+                                        Label("删除展厅", systemImage: "trash")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 32, height: 32)
                                 }
                             }
                         }
@@ -383,6 +396,19 @@ struct DigitalExhibitionView: View {
         .background(MimiTheme.pageBackground)
         .navigationTitle("个人数字展厅")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            pendingDeleteEx.map { "确定删除数字展厅「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDeleteEx != nil }, set: { if !$0 { pendingDeleteEx = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let ex = pendingDeleteEx {
+                    _ = db.softDeleteEntity(kind: .exhibition, id: ex.id)
+                    pendingDeleteEx = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingDeleteEx = nil }
+        }
         .sheet(isPresented: $showCreate) {
             NavigationStack {
                 Form {

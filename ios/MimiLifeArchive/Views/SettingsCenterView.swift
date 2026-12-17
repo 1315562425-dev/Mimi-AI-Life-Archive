@@ -433,10 +433,12 @@ struct SettingsStorageRecycleView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var confirmEmpty = false
     @State private var confirmEmptyMedia = false
+    @State private var confirmEmptyArchive = false
     @State private var pendingPermDeleteId: String? = nil
     @State private var showPermDeleteConfirm = false
     @State private var pendingPermDeleteMedia: MediaAsset? = nil
     @State private var showPermMediaDeleteConfirm = false
+    @State private var pendingPermDeleteArchive: DeletedArchiveItem? = nil
     @State private var actionError: String? = nil
 
     private var dbSizeKB: Int64 {
@@ -554,6 +556,60 @@ struct SettingsStorageRecycleView: View {
                     Button("清空独立媒体回收站", role: .destructive) { confirmEmptyMedia = true }
                 }
             }
+
+            Section("展厅与档案回收站 (\(db.deletedArchiveItems.count))") {
+                if db.deletedArchiveItems.isEmpty {
+                    Text("展厅回收站为空").foregroundStyle(.secondary)
+                } else {
+                    ForEach(db.deletedArchiveItems) { item in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 6) {
+                                    Text(item.kind.displayName)
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(MimiTheme.accentSoft)
+                                        .foregroundStyle(MimiTheme.accent)
+                                        .clipShape(Capsule())
+                                    Text(item.title)
+                                        .font(.subheadline)
+                                        .lineLimit(1)
+                                }
+                                if !item.subtitle.isEmpty {
+                                    Text(item.subtitle)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button("恢复") {
+                                if let err = db.restoreEntity(kind: item.kind, id: item.id) {
+                                    actionError = err
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(MimiTheme.forestGreen)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                pendingPermDeleteArchive = item
+                            } label: {
+                                Label("永久删除", systemImage: "trash.fill")
+                            }
+                            Button {
+                                if let err = db.restoreEntity(kind: item.kind, id: item.id) {
+                                    actionError = err
+                                }
+                            } label: {
+                                Label("恢复", systemImage: "arrow.uturn.backward")
+                            }
+                            .tint(MimiTheme.forestGreen)
+                        }
+                    }
+                    Button("清空展厅回收站", role: .destructive) { confirmEmptyArchive = true }
+                }
+            }
         }
         .navigationTitle("存储管理与回收站")
         .alert("确认永久清空回收站？", isPresented: $confirmEmpty) {
@@ -605,6 +661,35 @@ struct SettingsStorageRecycleView: View {
             Button("确定", role: .cancel) { actionError = nil }
         } message: {
             Text(actionError ?? "未知错误")
+        }
+        .alert("确认清空展厅与档案回收站？", isPresented: $confirmEmptyArchive) {
+            Button("取消", role: .cancel) {}
+            Button("永久删除全部", role: .destructive) {
+                for item in db.deletedArchiveItems {
+                    if let err = db.permanentDeleteEntity(kind: item.kind, id: item.id) {
+                        actionError = err
+                    }
+                }
+            }
+        } message: {
+            Text("将彻底清除所有已删除的展厅条目，不可恢复。")
+        }
+        .confirmationDialog(
+            pendingPermDeleteArchive.map { "确定永久删除\($0.kind.displayName)「\($0.title)」吗？" } ?? "确定永久删除吗？",
+            isPresented: Binding(get: { pendingPermDeleteArchive != nil }, set: { if !$0 { pendingPermDeleteArchive = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("永久删除", role: .destructive) {
+                if let item = pendingPermDeleteArchive {
+                    if let err = db.permanentDeleteEntity(kind: item.kind, id: item.id) {
+                        actionError = err
+                    }
+                    pendingPermDeleteArchive = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingPermDeleteArchive = nil }
+        } message: {
+            Text("永久删除后将从数据库彻底移除，无法恢复。")
         }
     }
 }

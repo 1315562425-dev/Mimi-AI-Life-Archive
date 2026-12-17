@@ -28,6 +28,7 @@ final class DatabaseManager: ObservableObject {
     @Published var insights: [ObserverInsight] = []
     @Published var mediaAssets: [MediaAsset] = []
     @Published var deletedMediaAssets: [MediaAsset] = []
+    @Published var deletedArchiveItems: [DeletedArchiveItem] = []
     @Published var aiMemories: [AIMemoryItem] = []
     @Published var timeCapsules: [TimeCapsuleItem] = []
     @Published var anniversaries: [AnniversaryItem] = []
@@ -163,6 +164,11 @@ final class DatabaseManager: ObservableObject {
         );
         """)
         ensureColumn(table: "media_assets", column: "deleted_at", definition: "TEXT")
+        ensureColumn(table: "anniversaries", column: "deleted_at", definition: "TEXT")
+        ensureColumn(table: "time_capsules", column: "deleted_at", definition: "TEXT")
+        ensureColumn(table: "digital_exhibitions", column: "deleted_at", definition: "TEXT")
+        ensureColumn(table: "ai_memories", column: "deleted_at", definition: "TEXT")
+        ensureColumn(table: "observer_insights", column: "deleted_at", definition: "TEXT")
         execSQL("CREATE INDEX IF NOT EXISTS idx_media_assets_record_id ON media_assets(record_id);")
         backfillReliableMediaLinks()
     }
@@ -264,6 +270,7 @@ final class DatabaseManager: ObservableObject {
         loadAnniversaries()
         loadExhibitions()
         loadTodayCover()
+        loadDeletedArchiveItems()
     }
 
     @discardableResult
@@ -396,14 +403,13 @@ final class DatabaseManager: ObservableObject {
     }
 
     func deleteAIMemory(id: String) {
-        execSQL("DELETE FROM ai_memories WHERE id = '\(esc(id))'")
-        loadAIMemories()
+        _ = softDeleteEntity(kind: .aiMemory, id: id)
     }
 
     func loadAIMemories() {
         var list: [AIMemoryItem] = []
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT id, memory_type, title, content, user_confirmed, created_at FROM ai_memories ORDER BY created_at DESC LIMIT 100", -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id, memory_type, title, content, user_confirmed, created_at FROM ai_memories WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100", -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 list.append(AIMemoryItem(id: colStr(stmt, 0), memoryType: colStr(stmt, 1), title: colStr(stmt, 2), content: colStr(stmt, 3), userConfirmed: sqlite3_column_int(stmt, 4) == 1, createdAt: colStr(stmt, 5)))
             }
@@ -626,7 +632,7 @@ final class DatabaseManager: ObservableObject {
     func loadTimeCapsules() {
         var list: [TimeCapsuleItem] = []
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT id, title, content, media_path, open_date, is_private, is_opened, opened_at, created_at FROM time_capsules ORDER BY open_date ASC", -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id, title, content, media_path, open_date, is_private, is_opened, opened_at, created_at FROM time_capsules WHERE deleted_at IS NULL ORDER BY open_date ASC", -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 list.append(TimeCapsuleItem(
                     id: colStr(stmt, 0), title: colStr(stmt, 1), content: colStr(stmt, 2),
@@ -665,7 +671,7 @@ final class DatabaseManager: ObservableObject {
     func loadAnniversaries() {
         var list: [AnniversaryItem] = []
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT id, title, category, date_mmdd, origin_year, notes FROM anniversaries ORDER BY date_mmdd ASC", -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id, title, category, date_mmdd, origin_year, notes FROM anniversaries WHERE deleted_at IS NULL ORDER BY date_mmdd ASC", -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 list.append(AnniversaryItem(
                     id: colStr(stmt, 0), title: colStr(stmt, 1), category: colStr(stmt, 2),
@@ -701,7 +707,7 @@ final class DatabaseManager: ObservableObject {
     func loadExhibitions() {
         var list: [DigitalExhibition] = []
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT id, title, subtitle, theme, cover_media_path, item_ids_json, created_at FROM digital_exhibitions ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT id, title, subtitle, theme, cover_media_path, item_ids_json, created_at FROM digital_exhibitions WHERE deleted_at IS NULL ORDER BY created_at DESC", -1, &stmt, nil) == SQLITE_OK {
             while sqlite3_step(stmt) == SQLITE_ROW {
                 list.append(DigitalExhibition(
                     id: colStr(stmt, 0), title: colStr(stmt, 1), subtitle: colStr(stmt, 2),
@@ -1386,6 +1392,161 @@ final class DatabaseManager: ObservableObject {
         let data = try JSONEncoder().encode(records)
         let jsonStr = String(data: data, encoding: .utf8) ?? "[]"
         return try SecurityManager.encrypt(text: jsonStr, password: password)
+    }
+
+    // MARK: - People Relationship Updates & Generic Recycle Bin (All Pavilions + AI)
+    func updatePerson(id: String, name: String, relationship: String, isFamily: Bool, birthday: String, phone: String, notes: String) {
+        let now = Self.nowISO()
+        let sql = "UPDATE people SET name = ?, relationship = ?, is_family = ?, birthday = ?, phone = ?, notes = ?, sync_version = ?, updated_at = ? WHERE id = ?"
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+            sqlite3_bind_text(stmt, 1, name, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, relationship, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 3, isFamily ? 1 : 0)
+            sqlite3_bind_text(stmt, 4, birthday, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 5, phone, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 6, notes, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 7, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 8, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 9, id, -1, SQLITE_TRANSIENT)
+            sqlite3_step(stmt)
+        }
+        sqlite3_finalize(stmt)
+        loadPeople()
+    }
+
+    /// 仅解除家庭/亲友关系标签，保留双方人物档案与生活记录
+    @discardableResult
+    func clearPersonRelationship(id: String) -> String? {
+        let now = Self.nowISO()
+        let sql = "UPDATE people SET relationship = '', is_family = 0, sync_version = ?, updated_at = ? WHERE id = ?"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        sqlite3_bind_int(stmt, 1, Int32(nextSyncVersion()))
+        sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
+        sqlite3_bind_text(stmt, 3, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        loadPeople()
+        return nil
+    }
+
+    @discardableResult
+    func softDeleteEntity(kind: ArchiveEntityKind, id: String) -> String? {
+        let now = Self.nowISO()
+        let sql: String = kind.hasSyncVersion
+            ? "UPDATE \(kind.tableName) SET deleted_at = ?, updated_at = ?, sync_version = ? WHERE id = ? AND deleted_at IS NULL"
+            : "UPDATE \(kind.tableName) SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        if kind.hasSyncVersion {
+            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 3, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 4, id, -1, SQLITE_TRANSIENT)
+        } else {
+            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_text(stmt, 2, id, -1, SQLITE_TRANSIENT)
+        }
+        let rc = sqlite3_step(stmt)
+        let affected = sqlite3_changes(db)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE, affected > 0 else {
+            return rc != SQLITE_DONE ? String(cString: sqlite3_errmsg(db)) : "条目不存在或已在回收站中"
+        }
+        reloadAll()
+        return nil
+    }
+
+    @discardableResult
+    func restoreEntity(kind: ArchiveEntityKind, id: String) -> String? {
+        let now = Self.nowISO()
+        let sql: String = kind.hasSyncVersion
+            ? "UPDATE \(kind.tableName) SET deleted_at = NULL, updated_at = ?, sync_version = ? WHERE id = ?"
+            : "UPDATE \(kind.tableName) SET deleted_at = NULL WHERE id = ?"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        if kind.hasSyncVersion {
+            sqlite3_bind_text(stmt, 1, now, -1, SQLITE_TRANSIENT)
+            sqlite3_bind_int(stmt, 2, Int32(nextSyncVersion()))
+            sqlite3_bind_text(stmt, 3, id, -1, SQLITE_TRANSIENT)
+        } else {
+            sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+        }
+        let rc = sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        reloadAll()
+        return nil
+    }
+
+    @discardableResult
+    func permanentDeleteEntity(kind: ArchiveEntityKind, id: String) -> String? {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "DELETE FROM \(kind.tableName) WHERE id = ?", -1, &stmt, nil) == SQLITE_OK else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+        let rc = sqlite3_step(stmt)
+        sqlite3_finalize(stmt)
+        guard rc == SQLITE_DONE else {
+            return String(cString: sqlite3_errmsg(db))
+        }
+        reloadAll()
+        return nil
+    }
+
+    func deleteQASession(id: String) {
+        execSQL("DELETE FROM ai_qa_sessions WHERE id = '\(esc(id))'")
+        loadQA()
+    }
+
+    func loadDeletedArchiveItems() {
+        var items: [DeletedArchiveItem] = []
+        let queries: [(ArchiveEntityKind, String)] = [
+            (.healthMetric, "SELECT id, metric_type || ' ' || printf('%.1f', value_num) || ' ' || unit, substr(recorded_at, 1, 10), deleted_at FROM health_metrics WHERE deleted_at IS NOT NULL"),
+            (.person, "SELECT id, name, relationship, deleted_at FROM people WHERE deleted_at IS NOT NULL"),
+            (.financeAccount, "SELECT id, name, printf('¥%.2f', balance), deleted_at FROM finance_accounts WHERE deleted_at IS NOT NULL"),
+            (.financeTransaction, "SELECT id, category || ' ¥' || printf('%.2f', amount), substr(occurred_at, 1, 10), deleted_at FROM finance_transactions WHERE deleted_at IS NOT NULL"),
+            (.asset, "SELECT id, name, location_name, deleted_at FROM assets WHERE deleted_at IS NOT NULL"),
+            (.trip, "SELECT id, title, destination, deleted_at FROM trips WHERE deleted_at IS NOT NULL"),
+            (.document, "SELECT id, title, doc_category, deleted_at FROM documents WHERE deleted_at IS NOT NULL"),
+            (.goal, "SELECT id, title, horizon, deleted_at FROM goals WHERE deleted_at IS NOT NULL"),
+            (.habit, "SELECT id, title, '连续 ' || current_streak || ' 天', deleted_at FROM habits WHERE deleted_at IS NOT NULL"),
+            (.task, "SELECT id, title, status, deleted_at FROM tasks WHERE deleted_at IS NOT NULL"),
+            (.anniversary, "SELECT id, title, date_mmdd, deleted_at FROM anniversaries WHERE deleted_at IS NOT NULL"),
+            (.timeCapsule, "SELECT id, title, '开启日 ' || open_date, deleted_at FROM time_capsules WHERE deleted_at IS NOT NULL"),
+            (.exhibition, "SELECT id, title, theme, deleted_at FROM digital_exhibitions WHERE deleted_at IS NOT NULL"),
+            (.aiMemory, "SELECT id, title, memory_type, deleted_at FROM ai_memories WHERE deleted_at IS NOT NULL"),
+            (.observerInsight, "SELECT id, title, substr(created_at, 1, 10), deleted_at FROM observer_insights WHERE deleted_at IS NOT NULL")
+        ]
+        for (kind, sql) in queries {
+            var stmt: OpaquePointer?
+            if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK {
+                while sqlite3_step(stmt) == SQLITE_ROW {
+                    items.append(DeletedArchiveItem(
+                        id: colStr(stmt, 0),
+                        kind: kind,
+                        title: colStr(stmt, 1),
+                        subtitle: colStr(stmt, 2),
+                        deletedAt: colStr(stmt, 3)
+                    ))
+                }
+            }
+            sqlite3_finalize(stmt)
+        }
+        deletedArchiveItems = items.sorted { $0.deletedAt > $1.deletedAt }
     }
 
     private func colStr(_ stmt: OpaquePointer?, _ idx: Int32) -> String {

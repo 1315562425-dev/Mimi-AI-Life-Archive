@@ -338,6 +338,8 @@ struct HealthCenterView: View {
     @StateObject private var hk = HealthKitManager.shared
     @State private var valueText = ""
     @State private var metricType = "weight"
+    @State private var pendingDelete: (id: String, label: String)? = nil
+    @State private var deleteError: String? = nil
 
     var body: some View {
         List {
@@ -371,6 +373,7 @@ struct HealthCenterView: View {
             }
             Section("历史记录 (\(db.healthMetrics.count))") {
                 ForEach(db.healthMetrics) { m in
+                    let label = "\(m.metricType) \(String(format: "%.1f", m.valueNum)) \(m.unit)"
                     HStack {
                         VStack(alignment: .leading) {
                             Text(m.metricType).font(.subheadline.weight(.medium))
@@ -379,16 +382,44 @@ struct HealthCenterView: View {
                         Spacer()
                         Text("\(String(format: "%.1f", m.valueNum)) \(m.unit)").font(.headline.monospacedDigit())
                     }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { pendingDelete = (m.id, label) } label: { Label("删除", systemImage: "trash") }
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) { pendingDelete = (m.id, label) } label: { Label("删除健康记录", systemImage: "trash") }
+                    }
                 }
             }
         }
         .navigationTitle("健康生活展厅")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除健康记录「\($0.label)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let target = pendingDelete {
+                    deleteError = db.softDeleteEntity(kind: .healthMetric, id: target.id)
+                    pendingDelete = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("删除后将移入「设置 → 存储管理与回收站」，可随时恢复。")
+        }
+        .alert("删除失败", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("确定", role: .cancel) { deleteError = nil }
+        } message: { Text(deleteError ?? "") }
     }
 }
 
 struct PeopleCenterView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var name = ""; @State private var rel = "家人"; @State private var birthday = ""; @State private var phone = ""
+    @State private var selectedPerson: PersonProfile? = nil
+    @State private var pendingDelete: PersonProfile? = nil
+    @State private var deleteError: String? = nil
+
     var body: some View {
         List {
             Section("添加人物") {
@@ -403,17 +434,150 @@ struct PeopleCenterView: View {
             }
             Section("人物列表 (\(db.people.count))") {
                 ForEach(db.people) { p in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(p.name).font(.headline)
-                            if !p.birthday.isEmpty { Text("生日：\(p.birthday)").font(.caption).foregroundStyle(.secondary) }
+                    Button {
+                        selectedPerson = p
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(p.name).font(.headline).foregroundStyle(.primary)
+                                if !p.birthday.isEmpty { Text("生日：\(p.birthday)").font(.caption).foregroundStyle(.secondary) }
+                            }
+                            Spacer()
+                            Text(p.relationship.isEmpty ? "未设定关系" : p.relationship).foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        Text(p.relationship).foregroundStyle(.secondary)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { pendingDelete = p } label: { Label("删除", systemImage: "trash") }
+                    }
+                    .contextMenu {
+                        Button { selectedPerson = p } label: { Label("查看 / 编辑人物", systemImage: "person.text.rectangle") }
+                        if !p.relationship.isEmpty || p.isFamily {
+                            Button {
+                                deleteError = db.clearPersonRelationship(id: p.id)
+                            } label: { Label("仅解除家庭/亲友关系", systemImage: "person.2.slash") }
+                        }
+                        Button(role: .destructive) { pendingDelete = p } label: { Label("删除人物档案", systemImage: "trash") }
                     }
                 }
             }
-        }.navigationTitle("家庭与人物")
+        }
+        .navigationTitle("家庭与人物")
+        .sheet(item: $selectedPerson) { person in
+            PersonDetailSheet(person: person)
+        }
+        .confirmationDialog(
+            pendingDelete.map { "确定删除人物档案「\($0.name)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let p = pendingDelete {
+                if !p.relationship.isEmpty || p.isFamily {
+                    Button("仅解除「\(p.relationship)」关系（保留人物）") {
+                        deleteError = db.clearPersonRelationship(id: p.id)
+                        pendingDelete = nil
+                    }
+                }
+                Button("删除人物档案（移入回收站）", role: .destructive) {
+                    deleteError = db.softDeleteEntity(kind: .person, id: p.id)
+                    pendingDelete = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("删除人物档案不会删除与其相关的生活记录，也不会影响其他人物档案。")
+        }
+        .alert("操作失败", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("确定", role: .cancel) { deleteError = nil }
+        } message: { Text(deleteError ?? "") }
+    }
+}
+
+struct PersonDetailSheet: View {
+    @EnvironmentObject var db: DatabaseManager
+    @Environment(\.dismiss) private var dismiss
+    let person: PersonProfile
+
+    @State private var name = ""
+    @State private var relationship = ""
+    @State private var isFamily = false
+    @State private var birthday = ""
+    @State private var phone = ""
+    @State private var notes = ""
+    @State private var showDeleteConfirm = false
+    @State private var showUnlinkConfirm = false
+
+    private var mentionedRecordsCount: Int {
+        db.records.filter { $0.title.contains(person.name) || $0.content.contains(person.name) }.count
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("人物资料") {
+                    TextField("姓名", text: $name)
+                    TextField("关系（如：家人、朋友）", text: $relationship)
+                    Toggle("家庭成员", isOn: $isFamily)
+                    TextField("生日 (YYYY-MM-DD)", text: $birthday)
+                    TextField("联系方式", text: $phone)
+                    TextField("备注", text: $notes)
+                }
+                Section("关联统计") {
+                    HStack {
+                        Text("提及此人物的生活记录")
+                        Spacer()
+                        Text("\(mentionedRecordsCount) 条").foregroundStyle(.secondary)
+                    }
+                }
+                Section {
+                    if !relationship.isEmpty || isFamily {
+                        Button("仅解除家庭/亲友关系（保留人物）") {
+                            showUnlinkConfirm = true
+                        }
+                    }
+                    Button("删除人物档案（移入回收站）", role: .destructive) {
+                        showDeleteConfirm = true
+                    }
+                }
+            }
+            .navigationTitle(person.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        db.updatePerson(id: person.id, name: name, relationship: relationship, isFamily: isFamily, birthday: birthday, phone: phone, notes: notes)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onAppear {
+                name = person.name
+                relationship = person.relationship
+                isFamily = person.isFamily
+                birthday = person.birthday
+                phone = person.phone
+                notes = person.notes
+            }
+            .confirmationDialog("确定解除「\(person.name)」的家庭/亲友关系吗？", isPresented: $showUnlinkConfirm, titleVisibility: .visible) {
+                Button("解除关系（保留人物）", role: .destructive) {
+                    _ = db.clearPersonRelationship(id: person.id)
+                    relationship = ""; isFamily = false
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("仅清除关系标签，不会删除双方人物档案或生活记录。")
+            }
+            .confirmationDialog("确定删除人物「\(person.name)」吗？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("移入回收站", role: .destructive) {
+                    _ = db.softDeleteEntity(kind: .person, id: person.id)
+                    dismiss()
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("删除人物档案不会删除关联的 \(mentionedRecordsCount) 条生活记录。")
+            }
+        }
     }
 }
 
@@ -421,6 +585,8 @@ struct FinanceCenterView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var accName = ""; @State private var accBal = ""
     @State private var txAmt = ""; @State private var txCat = "餐饮"; @State private var txType = "expense"
+    @State private var pendingDelete: (kind: ArchiveEntityKind, id: String, label: String)? = nil
+    @State private var deleteError: String? = nil
     var totalBalance: Double { db.financeAccounts.reduce(0) { $0 + $1.balance } }
     var body: some View {
         List {
@@ -447,24 +613,57 @@ struct FinanceCenterView: View {
                 }.disabled(db.financeAccounts.isEmpty || txAmt.isEmpty)
             }
             Section("账户余额") {
-                ForEach(db.financeAccounts) { a in HStack { Text(a.name); Spacer(); Text("¥\(String(format: "%.2f", a.balance))") } }
+                ForEach(db.financeAccounts) { a in
+                    HStack { Text(a.name); Spacer(); Text("¥\(String(format: "%.2f", a.balance))") }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { pendingDelete = (.financeAccount, a.id, a.name) } label: { Label("删除", systemImage: "trash") }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) { pendingDelete = (.financeAccount, a.id, a.name) } label: { Label("删除账户", systemImage: "trash") }
+                        }
+                }
             }
             Section("近期流水 (\(db.financeTransactions.count))") {
-                ForEach(db.financeTransactions.prefix(10)) { t in
+                ForEach(db.financeTransactions.prefix(20)) { t in
+                    let label = "\(t.category) ¥\(String(format: "%.2f", t.amount))"
                     HStack {
                         Text("\(t.category) · \(String(t.occurredAt.prefix(10)))")
                         Spacer()
                         Text("\(t.txType == "income" ? "+" : "-")¥\(String(format: "%.2f", t.amount))")
                     }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { pendingDelete = (.financeTransaction, t.id, label) } label: { Label("删除", systemImage: "trash") }
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) { pendingDelete = (.financeTransaction, t.id, label) } label: { Label("删除流水", systemImage: "trash") }
+                    }
                 }
             }
-        }.navigationTitle("财务资产展厅")
+        }
+        .navigationTitle("财务资产展厅")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除\($0.kind.displayName)「\($0.label)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let target = pendingDelete {
+                    deleteError = db.softDeleteEntity(kind: target.kind, id: target.id)
+                    pendingDelete = nil
+                }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
+        .alert("删除失败", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("确定", role: .cancel) { deleteError = nil }
+        } message: { Text(deleteError ?? "") }
     }
 }
 
 struct AssetsCenterView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var name = ""; @State private var price = ""; @State private var loc = ""
+    @State private var pendingDelete: AssetItem? = nil
     var body: some View {
         List {
             Section("新增资产") {
@@ -476,14 +675,36 @@ struct AssetsCenterView: View {
                     name = ""; price = ""; loc = ""
                 }.disabled(name.isEmpty)
             }
-            ForEach(db.assets) { a in HStack { Text(a.name); Spacer(); Text("¥\(Int(a.purchasePrice))") } }
-        }.navigationTitle("物品与资产")
+            Section("物品列表 (\(db.assets.count))") {
+                ForEach(db.assets) { a in
+                    HStack { Text(a.name); Spacer(); Text("¥\(Int(a.purchasePrice))") }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { pendingDelete = a } label: { Label("删除", systemImage: "trash") }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) { pendingDelete = a } label: { Label("删除物品", systemImage: "trash") }
+                        }
+                }
+            }
+        }
+        .navigationTitle("物品与资产")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除物品「\($0.name)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let a = pendingDelete { _ = db.softDeleteEntity(kind: .asset, id: a.id); pendingDelete = nil }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
     }
 }
 
 struct TravelCenterView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var title = ""; @State private var dest = ""; @State private var cost = ""; @State private var diary = ""
+    @State private var pendingDelete: TripItem? = nil
     var body: some View {
         List {
             Section("记录旅行") {
@@ -496,19 +717,39 @@ struct TravelCenterView: View {
                     title = ""; dest = ""; cost = ""; diary = ""
                 }.disabled(title.isEmpty || dest.isEmpty)
             }
-            ForEach(db.trips) { t in
-                VStack(alignment: .leading) {
-                    HStack { Text("\(t.title) · \(t.destination)").font(.headline); Spacer(); Text("¥\(Int(t.totalCost))") }
-                    if !t.diary.isEmpty { Text(t.diary).font(.caption).foregroundStyle(.secondary) }
+            Section("旅行足迹 (\(db.trips.count))") {
+                ForEach(db.trips) { t in
+                    VStack(alignment: .leading) {
+                        HStack { Text("\(t.title) · \(t.destination)").font(.headline); Spacer(); Text("¥\(Int(t.totalCost))") }
+                        if !t.diary.isEmpty { Text(t.diary).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { pendingDelete = t } label: { Label("删除", systemImage: "trash") }
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) { pendingDelete = t } label: { Label("删除旅行记录", systemImage: "trash") }
+                    }
                 }
             }
-        }.navigationTitle("旅行足迹")
+        }
+        .navigationTitle("旅行足迹")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除旅行「\($0.title) · \($0.destination)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let t = pendingDelete { _ = db.softDeleteEntity(kind: .trip, id: t.id); pendingDelete = nil }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
     }
 }
 
 struct DocumentsCenterView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var title = ""; @State private var cat = "identity"; @State private var exp = ""; @State private var ocr = ""
+    @State private var pendingDelete: DocumentItem? = nil
     var body: some View {
         List {
             Section("归档文件") {
@@ -521,25 +762,67 @@ struct DocumentsCenterView: View {
                     title = ""; exp = ""; ocr = ""
                 }.disabled(title.isEmpty)
             }
-            ForEach(db.documents) { d in HStack { Text(d.title); Spacer(); Text(d.docCategory).foregroundStyle(.secondary) } }
-        }.navigationTitle("文件档案")
+            Section("已归档 (\(db.documents.count))") {
+                ForEach(db.documents) { d in
+                    HStack { Text(d.title); Spacer(); Text(d.docCategory).foregroundStyle(.secondary) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { pendingDelete = d } label: { Label("删除", systemImage: "trash") }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) { pendingDelete = d } label: { Label("删除文件记录", systemImage: "trash") }
+                        }
+                }
+            }
+        }
+        .navigationTitle("文件档案")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除文件「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let d = pendingDelete { _ = db.softDeleteEntity(kind: .document, id: d.id); pendingDelete = nil }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
     }
 }
 
 struct GoalsView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var title = ""
+    @State private var pendingDelete: GoalItem? = nil
     var body: some View {
         List {
             HStack { TextField("新目标", text: $title); Button("添加") { db.addGoal(title: title); title = "" }.disabled(title.isEmpty) }
-            ForEach(db.goals) { g in HStack { Text(g.title); Spacer(); Text("\(Int(g.progressPct))%") } }
-        }.navigationTitle("人生目标")
+            ForEach(db.goals) { g in
+                HStack { Text(g.title); Spacer(); Text("\(Int(g.progressPct))%") }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { pendingDelete = g } label: { Label("删除", systemImage: "trash") }
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) { pendingDelete = g } label: { Label("删除目标", systemImage: "trash") }
+                    }
+            }
+        }
+        .navigationTitle("人生目标")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除目标「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let g = pendingDelete { _ = db.softDeleteEntity(kind: .goal, id: g.id); pendingDelete = nil }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
     }
 }
 
 struct HabitsView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var title = ""
+    @State private var pendingDelete: HabitItem? = nil
     var body: some View {
         List {
             HStack { TextField("新习惯", text: $title); Button("添加") { db.addHabit(title: title); title = "" }.disabled(title.isEmpty) }
@@ -549,20 +832,55 @@ struct HabitsView: View {
                     Spacer()
                     Button("打卡") { db.checkinHabit(id: h.id) }.buttonStyle(.bordered)
                 }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(role: .destructive) { pendingDelete = h } label: { Label("删除", systemImage: "trash") }
+                }
+                .contextMenu {
+                    Button(role: .destructive) { pendingDelete = h } label: { Label("删除习惯", systemImage: "trash") }
+                }
             }
-        }.navigationTitle("习惯打卡")
+        }
+        .navigationTitle("习惯打卡")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除习惯「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let h = pendingDelete { _ = db.softDeleteEntity(kind: .habit, id: h.id); pendingDelete = nil }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
     }
 }
 
 struct TasksView: View {
     @EnvironmentObject var db: DatabaseManager
     @State private var title = ""
+    @State private var pendingDelete: TaskItem? = nil
     var body: some View {
         List {
             HStack { TextField("新任务", text: $title); Button("添加") { db.addTask(title: title); title = "" }.disabled(title.isEmpty) }
             ForEach(db.tasks) { t in
                 HStack { Text(t.title).strikethrough(t.status == "done"); Spacer(); Button(t.status == "done" ? "重开" : "完成") { db.toggleTask(id: t.id, currentStatus: t.status) } }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { pendingDelete = t } label: { Label("删除", systemImage: "trash") }
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) { pendingDelete = t } label: { Label("删除任务", systemImage: "trash") }
+                    }
             }
-        }.navigationTitle("任务管理")
+        }
+        .navigationTitle("任务管理")
+        .confirmationDialog(
+            pendingDelete.map { "确定删除任务「\($0.title)」吗？" } ?? "确定删除吗？",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("移入回收站", role: .destructive) {
+                if let t = pendingDelete { _ = db.softDeleteEntity(kind: .task, id: t.id); pendingDelete = nil }
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
     }
 }
